@@ -332,7 +332,6 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
     editorColumnHorizontalWidth?.isActive = !vertical
     editorColumnVerticalWidth?.isActive = vertical
     tabBar.setAccessibilityIdentifier(vertical ? "vertical-tab-bar" : "horizontal-tab-bar")
-    window?.contentView?.layoutSubtreeIfNeeded()
     if let selectedID { tabBar.reveal(selectedID) }
   }
 

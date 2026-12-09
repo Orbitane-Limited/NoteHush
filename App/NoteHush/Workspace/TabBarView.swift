@@ -112,7 +112,6 @@ final class TabBarView: NSView {
       item.verticalCellWidth.isActive = isVertical
     }
     needsLayout = true
-    layoutSubtreeIfNeeded()
     if let selected = items.first(where: { $0.button.state == .on }) { reveal(selected.id) }
   }
 
