@@ -298,7 +298,7 @@ private final class Scenario {
     var lastSnapshot: WorkspaceSnapshot?
     while clock.now < deadline {
       guard application?.isTerminated == false else {
-        throw Failure.launchRejected("applicationTerminated")
+        throw Failure.launchRejected("applicationTerminated\(applicationFailureDiagnostics())")
       }
       // Do not create storage for a failed environment handoff; wait for the app.
       let recoveryURL = recovery.appending(path: "session.json")
@@ -363,6 +363,29 @@ private final class Scenario {
         checkpointDetails: failureDetails(lastSnapshot))
     }
     throw Failure.checkpointNotObserved(stage: stage, observation: lastObservation)
+  }
+
+  private func applicationFailureDiagnostics() -> String {
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: "/usr/bin/log")
+    process.arguments = [
+      "show", "--last", "2m", "--style", "compact", "--predicate",
+      "process == \"NoteHush\" AND (messageType == error OR messageType == fault)",
+    ]
+    let output = Pipe()
+    process.standardOutput = output
+    process.standardError = FileHandle.nullDevice
+    do {
+      try process.run()
+      let data = output.fileHandleForReading.readDataToEndOfFile()
+      process.waitUntilExit()
+      let messages = String(decoding: data, as: UTF8.self)
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !messages.isEmpty else { return "(no application error logs)" }
+      return "(application error logs: \(messages.suffix(4_000)))"
+    } catch {
+      return "(error log collection failed: \(error.localizedDescription))"
+    }
   }
 
   private static func checkpointDetails(
