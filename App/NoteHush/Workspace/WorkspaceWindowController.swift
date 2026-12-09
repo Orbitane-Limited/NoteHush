@@ -51,6 +51,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
   private var verticalRailHeight: NSLayoutConstraint?
   private var verticalNewButtonWidth: NSLayoutConstraint?
   private var verticalNewButtonHeight: NSLayoutConstraint?
+  private var verticalTabBarHeight: NSLayoutConstraint?
   private var verticalTabBarWidth: NSLayoutConstraint?
   private var editorHostHorizontalWidth: NSLayoutConstraint?
   private var editorHostVerticalWidth: NSLayoutConstraint?
@@ -327,6 +328,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
     verticalRailHeight?.isActive = vertical
     verticalNewButtonWidth?.isActive = vertical
     verticalNewButtonHeight?.isActive = vertical
+    verticalTabBarHeight?.isActive = vertical
     verticalTabBarWidth?.isActive = vertical
     editorHostHorizontalWidth?.isActive = !vertical
     editorHostVerticalWidth?.isActive = vertical
@@ -646,6 +648,8 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
     verticalNewButtonWidth = newButton.widthAnchor.constraint(
       equalTo: verticalTabRail.widthAnchor, constant: -16)
     verticalNewButtonHeight = newButton.heightAnchor.constraint(equalToConstant: 32)
+    verticalTabBarHeight = tabBar.heightAnchor.constraint(
+      equalTo: verticalTabRail.heightAnchor, constant: -56)
     verticalTabBarWidth = tabBar.widthAnchor.constraint(
       equalTo: verticalTabRail.widthAnchor, constant: -16)
     editorHostHorizontalWidth = editorHost.widthAnchor.constraint(
