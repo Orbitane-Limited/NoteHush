@@ -18,7 +18,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
   private let tabsHeader = NSStackView()
   private let workspaceRow = NSStackView()
   private let verticalTabRail = NSStackView()
-  private let editorColumn = NSStackView()
+  private let editorColumn = NSView()
   private let editorHost = NSView()
   let tabBar = TabBarView()
   private(set) var closedTabs: [ClosedTabSnapshot] = []
@@ -581,11 +581,20 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
     verticalTabRail.setAccessibilityIdentifier("vertical-tabs-container")
     verticalTabRail.setAccessibilityLabel(String(localized: "Open tabs"))
     verticalTabRail.isHidden = true
-    editorColumn.orientation = .vertical
-    editorColumn.alignment = .width
-    editorColumn.spacing = 0
-    editorColumn.addArrangedSubview(editorHost)
-    editorColumn.addArrangedSubview(statusView)
+    editorHost.translatesAutoresizingMaskIntoConstraints = false
+    statusView.translatesAutoresizingMaskIntoConstraints = false
+    editorColumn.addSubview(editorHost)
+    editorColumn.addSubview(statusView)
+    NSLayoutConstraint.activate([
+      editorHost.leadingAnchor.constraint(equalTo: editorColumn.leadingAnchor),
+      editorHost.trailingAnchor.constraint(equalTo: editorColumn.trailingAnchor),
+      editorHost.topAnchor.constraint(equalTo: editorColumn.topAnchor),
+      editorHost.bottomAnchor.constraint(equalTo: statusView.topAnchor),
+      statusView.leadingAnchor.constraint(equalTo: editorColumn.leadingAnchor),
+      statusView.trailingAnchor.constraint(equalTo: editorColumn.trailingAnchor),
+      statusView.bottomAnchor.constraint(equalTo: editorColumn.bottomAnchor),
+      statusView.heightAnchor.constraint(equalToConstant: 30),
+    ])
     window?.contentView = rootStack
     tabBar.onSelect = { [weak self] id in
       guard let self else { return }
