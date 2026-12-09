@@ -3,11 +3,33 @@ import AppKit
 /// Stable native buttons keep focus when selection or dirty state changes.
 @MainActor
 final class TabBarView: NSView {
+  enum Orientation: Equatable {
+    case horizontal, vertical
+  }
+
+  private struct Item {
+    let id: UUID
+    let cell: NSStackView
+    let button: TabButton
+    let close: NSButton
+    let horizontalButtonWidth: NSLayoutConstraint
+    let verticalButtonHeight: NSLayoutConstraint
+    let horizontalCellHeight: NSLayoutConstraint
+    let verticalCellWidth: NSLayoutConstraint
+  }
+
   private let scroll = NSScrollView()
   private let stack = NSStackView()
+  private let controls = NSStackView()
   private let overflow = NSButton()
   private let insertion = NSBox()
-  private var items: [(id: UUID, cell: NSStackView, button: TabButton, close: NSButton)] = []
+  private var items: [Item] = []
+  private var horizontalStackExtent: NSLayoutConstraint?
+  private var verticalStackExtent: NSLayoutConstraint?
+  private var horizontalOverflowSize: NSLayoutConstraint?
+  private var verticalOverflowSize: NSLayoutConstraint?
+  private var verticalScrollWidth: NSLayoutConstraint?
+  private(set) var orientation: Orientation = .horizontal
   var onSelect: ((UUID) -> Void)?
   var onClose: ((UUID) -> Void)?
   var onMove: ((UUID, Int) -> Void)?
@@ -15,6 +37,9 @@ final class TabBarView: NSView {
 
   override init(frame: NSRect) {
     super.init(frame: frame)
+    controls.orientation = .horizontal
+    controls.alignment = .centerY
+    controls.spacing = 4
     stack.orientation = .horizontal
     stack.spacing = 4
     stack.translatesAutoresizingMaskIntoConstraints = false
@@ -29,22 +54,30 @@ final class TabBarView: NSView {
     overflow.toolTip = String(localized: "All Tabs")
     overflow.setAccessibilityLabel(String(localized: "All Tabs"))
     overflow.setAccessibilityIdentifier("all-tabs")
-    for view in [scroll, overflow] {
-      view.translatesAutoresizingMaskIntoConstraints = false
-      addSubview(view)
-    }
+    overflow.translatesAutoresizingMaskIntoConstraints = false
+    controls.addArrangedSubview(scroll)
+    controls.addArrangedSubview(overflow)
+    controls.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(controls)
     NSLayoutConstraint.activate([
-      scroll.leadingAnchor.constraint(equalTo: leadingAnchor),
-      scroll.topAnchor.constraint(equalTo: topAnchor),
-      scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
-      scroll.trailingAnchor.constraint(equalTo: overflow.leadingAnchor, constant: -4),
-      overflow.trailingAnchor.constraint(equalTo: trailingAnchor),
-      overflow.centerYAnchor.constraint(equalTo: centerYAnchor),
-      overflow.widthAnchor.constraint(equalToConstant: 32),
+      controls.leadingAnchor.constraint(equalTo: leadingAnchor),
+      controls.trailingAnchor.constraint(equalTo: trailingAnchor),
+      controls.topAnchor.constraint(equalTo: topAnchor),
+      controls.bottomAnchor.constraint(equalTo: bottomAnchor),
       stack.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
       stack.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
-      stack.heightAnchor.constraint(equalToConstant: 30),
     ])
+    horizontalStackExtent = stack.heightAnchor.constraint(equalTo: scroll.contentView.heightAnchor)
+    verticalStackExtent = stack.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor)
+    horizontalOverflowSize = overflow.widthAnchor.constraint(equalToConstant: 32)
+    verticalOverflowSize = overflow.heightAnchor.constraint(equalToConstant: 32)
+    verticalScrollWidth = scroll.widthAnchor.constraint(equalTo: controls.widthAnchor)
+    horizontalStackExtent?.isActive = true
+    horizontalOverflowSize?.isActive = true
+    scroll.hasHorizontalScroller = true
+    scroll.hasVerticalScroller = false
+    scroll.autohidesScrollers = true
+    scroll.scrollerStyle = .overlay
     insertion.boxType = .custom
     insertion.borderWidth = 0
     insertion.fillColor = .controlAccentColor
@@ -55,6 +88,33 @@ final class TabBarView: NSView {
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { nil }
+
+  func setOrientation(_ value: Orientation) {
+    guard orientation != value else { return }
+    orientation = value
+    let isVertical = value == .vertical
+    controls.orientation = isVertical ? .vertical : .horizontal
+    controls.alignment = isVertical ? .leading : .centerY
+    stack.orientation = isVertical ? .vertical : .horizontal
+    stack.alignment = isVertical ? .leading : .centerY
+    stack.spacing = isVertical ? 2 : 4
+    scroll.hasHorizontalScroller = !isVertical
+    scroll.hasVerticalScroller = isVertical
+    horizontalStackExtent?.isActive = !isVertical
+    verticalStackExtent?.isActive = isVertical
+    horizontalOverflowSize?.isActive = !isVertical
+    verticalOverflowSize?.isActive = isVertical
+    verticalScrollWidth?.isActive = isVertical
+    for item in items {
+      item.horizontalButtonWidth.isActive = !isVertical
+      item.verticalButtonHeight.isActive = isVertical
+      item.horizontalCellHeight.isActive = !isVertical
+      item.verticalCellWidth.isActive = isVertical
+    }
+    needsLayout = true
+    layoutSubtreeIfNeeded()
+    if let selected = items.first(where: { $0.button.state == .on }) { reveal(selected.id) }
+  }
 
   func update(_ tabs: [EditorTab], selectedID: UUID?) {
     let ids = tabs.map(\.id)
@@ -74,6 +134,7 @@ final class TabBarView: NSView {
       button.setAccessibilityIdentifier("tab-\(tab.id.uuidString)")
       button.setAccessibilityRole(.radioButton)
       button.setAccessibilityRoleDescription(String(localized: "tab"))
+      button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
       let close = NSButton(
         image: NSImage(systemSymbolName: "xmark", accessibilityDescription: nil) ?? NSImage(),
         target: self, action: #selector(closeTab(_:)))
@@ -82,11 +143,19 @@ final class TabBarView: NSView {
       close.setAccessibilityIdentifier("close-tab-\(tab.id.uuidString)")
       let cell = NSStackView(views: [button, close])
       cell.spacing = 0
-      NSLayoutConstraint.activate([
-        button.widthAnchor.constraint(equalToConstant: 144),
-        close.widthAnchor.constraint(equalToConstant: 24),
-      ])
-      return (tab.id, cell, button, close)
+      cell.orientation = .horizontal
+      let item = Item(
+        id: tab.id, cell: cell, button: button, close: close,
+        horizontalButtonWidth: button.widthAnchor.constraint(equalToConstant: 144),
+        verticalButtonHeight: button.heightAnchor.constraint(equalToConstant: 32),
+        horizontalCellHeight: cell.heightAnchor.constraint(equalTo: stack.heightAnchor),
+        verticalCellWidth: cell.widthAnchor.constraint(equalTo: stack.widthAnchor))
+      close.widthAnchor.constraint(equalToConstant: 24).isActive = true
+      item.verticalButtonHeight.isActive = orientation == .vertical
+      item.horizontalButtonWidth.isActive = orientation == .horizontal
+      item.horizontalCellHeight.isActive = orientation == .horizontal
+      item.verticalCellWidth.isActive = orientation == .vertical
+      return item
     }
     // Keep native view and accessibility order aligned. Reuse controls and only
     // restack when identities/order change, never for typing or selection updates.
@@ -128,7 +197,8 @@ final class TabBarView: NSView {
 
   @objc func showAllTabs(_ sender: Any?) {
     let menu = allTabsMenu()
-    menu.popUp(positioning: nil, at: NSPoint(x: overflow.frame.minX, y: 0), in: self)
+    menu.popUp(
+      positioning: nil, at: NSPoint(x: overflow.frame.minX, y: overflow.frame.minY), in: self)
   }
 
   func allTabsMenu() -> NSMenu {
@@ -169,25 +239,59 @@ final class TabBarView: NSView {
       insertion.isHidden = true
       return []
     }
-    let delta: CGFloat =
-      location.x < scroll.frame.minX + 24
-      ? -24
-      : (location.x > scroll.frame.maxX - 24 ? 24 : 0)
     var bounds = scroll.contentView.bounds
-    bounds.origin.x += delta
+    if orientation == .horizontal {
+      let delta: CGFloat =
+        location.x < scroll.frame.minX + 24
+        ? -24
+        : (location.x > scroll.frame.maxX - 24 ? 24 : 0)
+      bounds.origin.x += delta
+    } else {
+      let delta: CGFloat
+      if scroll.contentView.isFlipped {
+        delta =
+          location.y < scroll.frame.minY + 24
+          ? -24
+          : (location.y > scroll.frame.maxY - 24 ? 24 : 0)
+      } else {
+        delta =
+          location.y < scroll.frame.minY + 24
+          ? 24
+          : (location.y > scroll.frame.maxY - 24 ? -24 : 0)
+      }
+      bounds.origin.y += delta
+    }
     scroll.contentView.scroll(to: scroll.contentView.constrainBoundsRect(bounds).origin)
     scroll.reflectScrolledClipView(scroll.contentView)
     let slot = dropSlot(sender)
-    let x = slot < items.count ? items[slot].cell.frame.minX : stack.bounds.maxX
-    let point = convert(NSPoint(x: x, y: 0), from: stack)
-    insertion.frame = NSRect(x: point.x - 2, y: 3, width: 2, height: 26)
+    if orientation == .horizontal {
+      let x = slot < items.count ? items[slot].cell.frame.minX : stack.bounds.maxX
+      let point = convert(NSPoint(x: x, y: 0), from: stack)
+      insertion.frame = NSRect(x: point.x - 2, y: 3, width: 2, height: 26)
+    } else {
+      let y: CGFloat
+      if slot < items.count {
+        let frame = items[slot].cell.frame
+        y = stack.isFlipped ? frame.minY : frame.maxY
+      } else {
+        y = stack.isFlipped ? stack.bounds.maxY : stack.bounds.minY
+      }
+      let point = convert(NSPoint(x: 0, y: y), from: stack)
+      insertion.frame = NSRect(
+        x: scroll.frame.minX + 3, y: point.y - 1, width: scroll.frame.width - 6, height: 2)
+    }
     insertion.isHidden = false
     return .move
   }
 
   private func dropSlot(_ sender: any NSDraggingInfo) -> Int {
-    let x = stack.convert(sender.draggingLocation, from: nil).x
-    return items.firstIndex(where: { x < $0.cell.frame.midX }) ?? items.count
+    let point = stack.convert(sender.draggingLocation, from: nil)
+    if orientation == .horizontal {
+      return items.firstIndex(where: { point.x < $0.cell.frame.midX }) ?? items.count
+    }
+    return items.firstIndex(where: { item in
+      stack.isFlipped ? point.y < item.cell.frame.midY : point.y > item.cell.frame.midY
+    }) ?? items.count
   }
 
   override func draggingExited(_ sender: (any NSDraggingInfo)?) { insertion.isHidden = true }

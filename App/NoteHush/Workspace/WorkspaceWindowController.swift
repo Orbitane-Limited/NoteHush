@@ -14,6 +14,11 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
   private var stopping = false
   private let store: RecoveryStore
   private var coordinator: CheckpointCoordinator?
+  private let rootStack = NSStackView()
+  private let tabsHeader = NSStackView()
+  private let workspaceRow = NSStackView()
+  private let verticalTabRail = NSStackView()
+  private let editorColumn = NSStackView()
   private let editorHost = NSView()
   let tabBar = TabBarView()
   private(set) var closedTabs: [ClosedTabSnapshot] = []
@@ -40,6 +45,16 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
   private let fileBanner = NSStackView()
   private let fileMessage = NSTextField(wrappingLabelWithString: "")
   private let cancelOpeningButton = NSButton()
+  private var horizontalTabBarHeight: NSLayoutConstraint?
+  private var horizontalTabsHeaderHeight: NSLayoutConstraint?
+  private var horizontalNewButtonWidth: NSLayoutConstraint?
+  private var verticalRailWidth: NSLayoutConstraint?
+  private var verticalRailHeight: NSLayoutConstraint?
+  private var verticalNewButtonWidth: NSLayoutConstraint?
+  private var verticalNewButtonHeight: NSLayoutConstraint?
+  private var verticalTabBarWidth: NSLayoutConstraint?
+  private var editorColumnHorizontalWidth: NSLayoutConstraint?
+  private var editorColumnVerticalWidth: NSLayoutConstraint?
   var canEditFiles: Bool { ready && !stopping }
   var canManageTabs: Bool { canNavigate && savingTask == nil }
   var selectedTab: EditorTab? { tabs.first { $0.id == selectedID } }
@@ -128,6 +143,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
       revision = snapshot.revision
       preferences = (snapshot.preferences ?? EditorPreferences()).normalized
       window?.appearance = preferences.appKitAppearance
+      applyTabLayout()
       tabs = snapshot.tabs.map { makeTab($0) }
       closedTabs = snapshot.closedTabs ?? []
       selectedID = snapshot.selectedTabID
@@ -268,11 +284,56 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
 
   func applyPreferences(_ value: EditorPreferences) {
     guard canEditFiles else { return }
+    let layoutChanged = preferences.tabLayout != value.normalized.tabLayout
     preferences = value.normalized
     window?.appearance = preferences.appKitAppearance
     for tab in tabs { tab.applyPreferences(preferences) }
+    if layoutChanged { applyTabLayout() }
     preferencesWindow?.refresh(preferences)
     coordinator?.changed()
+  }
+
+  func setTabLayout(_ layout: EditorPreferences.TabLayout) {
+    guard canEditFiles, preferences.tabLayout != layout else { return }
+    preferences.tabLayout = layout
+    applyTabLayout()
+    preferencesWindow?.refresh(preferences)
+    coordinator?.changed(immediate: true)
+  }
+
+  private func applyTabLayout() {
+    let vertical = preferences.tabLayout == .vertical
+    tabsHeader.removeArrangedSubview(tabBar)
+    verticalTabRail.removeArrangedSubview(tabBar)
+    tabBar.removeFromSuperview()
+    tabsHeader.removeArrangedSubview(newButton)
+    verticalTabRail.removeArrangedSubview(newButton)
+    newButton.removeFromSuperview()
+    if vertical {
+      verticalTabRail.addArrangedSubview(tabBar)
+      verticalTabRail.addArrangedSubview(newButton)
+    } else {
+      tabsHeader.addArrangedSubview(tabBar)
+      tabsHeader.addArrangedSubview(newButton)
+    }
+    tabsHeader.isHidden = vertical
+    verticalTabRail.isHidden = !vertical
+    tabBar.setOrientation(vertical ? .vertical : .horizontal)
+    newButton.title = vertical ? String(localized: "New Tab") : "+"
+    newButton.setAccessibilityLabel(String(localized: "New Tab"))
+    horizontalTabBarHeight?.isActive = !vertical
+    horizontalTabsHeaderHeight?.isActive = !vertical
+    horizontalNewButtonWidth?.isActive = !vertical
+    verticalRailWidth?.isActive = vertical
+    verticalRailHeight?.isActive = vertical
+    verticalNewButtonWidth?.isActive = vertical
+    verticalNewButtonHeight?.isActive = vertical
+    verticalTabBarWidth?.isActive = vertical
+    editorColumnHorizontalWidth?.isActive = !vertical
+    editorColumnVerticalWidth?.isActive = vertical
+    tabBar.setAccessibilityIdentifier(vertical ? "vertical-tab-bar" : "horizontal-tab-bar")
+    window?.contentView?.layoutSubtreeIfNeeded()
+    if let selectedID { tabBar.reveal(selectedID) }
   }
 
   func prepareToQuit() async {
@@ -500,14 +561,32 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
   }
 
   private func buildInterface() {
-    let root = NSStackView()
-    root.orientation = .vertical
-    root.spacing = 0
-    root.alignment = .leading
-    window?.contentView = root
-    let bar = NSStackView()
-    bar.spacing = 8
-    bar.edgeInsets = NSEdgeInsets(top: 4, left: 8, bottom: 4, right: 8)
+    rootStack.orientation = .vertical
+    rootStack.spacing = 0
+    rootStack.alignment = .leading
+    tabsHeader.orientation = .horizontal
+    tabsHeader.alignment = .centerY
+    tabsHeader.spacing = 8
+    tabsHeader.edgeInsets = NSEdgeInsets(top: 4, left: 8, bottom: 4, right: 8)
+    tabsHeader.setAccessibilityElement(true)
+    tabsHeader.setAccessibilityIdentifier("horizontal-tabs-container")
+    tabsHeader.setAccessibilityLabel(String(localized: "Open tabs"))
+    workspaceRow.orientation = .horizontal
+    workspaceRow.alignment = .height
+    workspaceRow.spacing = 0
+    verticalTabRail.orientation = .vertical
+    verticalTabRail.alignment = .width
+    verticalTabRail.spacing = 8
+    verticalTabRail.edgeInsets = NSEdgeInsets(top: 8, left: 8, bottom: 8, right: 8)
+    verticalTabRail.setAccessibilityElement(true)
+    verticalTabRail.setAccessibilityIdentifier("vertical-tabs-container")
+    verticalTabRail.setAccessibilityLabel(String(localized: "Open tabs"))
+    editorColumn.orientation = .vertical
+    editorColumn.alignment = .width
+    editorColumn.spacing = 0
+    editorColumn.addArrangedSubview(editorHost)
+    editorColumn.addArrangedSubview(statusView)
+    window?.contentView = rootStack
     tabBar.onSelect = { [weak self] id in
       guard let self else { return }
       guard canNavigate else {
@@ -526,8 +605,8 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
     newButton.toolTip = String(localized: "New Tab (⌘N)")
     newButton.setAccessibilityLabel(String(localized: "New Tab"))
     newButton.setAccessibilityIdentifier("new-tab")
-    bar.addArrangedSubview(tabBar)
-    bar.addArrangedSubview(newButton)
+    tabsHeader.addArrangedSubview(tabBar)
+    tabsHeader.addArrangedSubview(newButton)
     banner.orientation = .horizontal
     banner.spacing = 12
     banner.edgeInsets = NSEdgeInsets(top: 8, left: 16, bottom: 8, right: 16)
@@ -556,14 +635,26 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
         title: String(localized: "Dismiss"), target: self, action: #selector(dismissFileMessage(_:))
       ))
     fileBanner.isHidden = true
-    for view in [bar, banner, fileBanner, editorHost, statusView] {
-      root.addArrangedSubview(view)
-      view.widthAnchor.constraint(equalTo: root.widthAnchor).isActive = true
+    workspaceRow.addArrangedSubview(verticalTabRail)
+    workspaceRow.addArrangedSubview(editorColumn)
+    for view in [tabsHeader, banner, fileBanner, workspaceRow] {
+      rootStack.addArrangedSubview(view)
+      view.widthAnchor.constraint(equalTo: rootStack.widthAnchor).isActive = true
     }
-    NSLayoutConstraint.activate([
-      bar.heightAnchor.constraint(equalToConstant: 42),
-      tabBar.heightAnchor.constraint(equalToConstant: 34),
-      newButton.widthAnchor.constraint(equalToConstant: 32),
-    ])
+    horizontalTabsHeaderHeight = tabsHeader.heightAnchor.constraint(equalToConstant: 42)
+    horizontalTabBarHeight = tabBar.heightAnchor.constraint(equalToConstant: 34)
+    horizontalNewButtonWidth = newButton.widthAnchor.constraint(equalToConstant: 32)
+    verticalRailWidth = verticalTabRail.widthAnchor.constraint(equalToConstant: 220)
+    verticalRailHeight = verticalTabRail.heightAnchor.constraint(equalTo: workspaceRow.heightAnchor)
+    verticalNewButtonWidth = newButton.widthAnchor.constraint(
+      equalTo: verticalTabRail.widthAnchor, constant: -16)
+    verticalNewButtonHeight = newButton.heightAnchor.constraint(equalToConstant: 32)
+    verticalTabBarWidth = tabBar.widthAnchor.constraint(
+      equalTo: verticalTabRail.widthAnchor, constant: -16)
+    editorColumnHorizontalWidth = editorColumn.widthAnchor.constraint(
+      equalTo: workspaceRow.widthAnchor)
+    editorColumnVerticalWidth = editorColumn.widthAnchor.constraint(
+      equalTo: workspaceRow.widthAnchor, constant: -220)
+    applyTabLayout()
   }
 }

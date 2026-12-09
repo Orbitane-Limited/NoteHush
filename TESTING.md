@@ -26,6 +26,7 @@ Unattended XCTest entry points additionally require `python3 scripts/check_ui_au
 
 1. Create three untitled tabs including emoji, combining marks and Urdu. Edit a named file. Select the middle tab, select text, scroll, resize, quit immediately after typing. Relaunch: content/order/selection/scroll/frame restored, source file unchanged, no save prompt.
 2. Close via red window button and repeat. Close an individual unsaved tab and reopen it. Test bounded recently-closed history and explicit clearing.
+2a. Switch between horizontal top tabs and the vertical sidebar with multiple dirty drafts. Verify both controls remain keyboard-accessible, selected content and tab order stay unchanged, drag/keyboard reorder and tab actions still work, and the selected layout survives quit/relaunch.
 3. Kill a helper process before/during/after an atomic checkpoint. Restore the last committed version; never accept half a workspace. Measure actual possible lost-input interval.
 4. Truncate primary, corrupt checksum, remove a referenced blob, duplicate tab IDs, use an unknown schema. Verify fallback or read-only warning and preservation of original evidence.
 5. Inject write, rename and permission errors (do not fill the user's actual disk). Verify nonmodal warning, preserved dirty state, retry, explicit export, and no false success.

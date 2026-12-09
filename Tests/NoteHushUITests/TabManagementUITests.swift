@@ -109,5 +109,64 @@ final class TabManagementUITests: XCTestCase {
     app.typeKey(.escape, modifierFlags: [])
   }
 
+  func testHorizontalAndVerticalLayoutsKeepTabsAndPersistChoice() throws {
+    try launch()
+    editor.typeText("First draft")
+    app.typeKey("n", modifierFlags: .command)
+    editor.typeText("Second draft")
+    app.typeKey("n", modifierFlags: .command)
+    editor.typeText("Selected draft")
+    let originalOrder = tabs.allElementsBoundByIndex.map(\.identifier)
+
+    chooseTabLayout("Vertical Sidebar")
+    app.typeKey("n", modifierFlags: .command)
+    editor.typeText("Vertical draft")
+    let verticalDraft = tabs.element(boundBy: 3).identifier
+    app.typeKey("[", modifierFlags: [.command, .control, .shift])
+    let expectedOrder = [originalOrder[0], originalOrder[1], verticalDraft, originalOrder[2]]
+    XCTAssertEqual(tabs.allElementsBoundByIndex.map(\.identifier), expectedOrder)
+    app.buttons["close-tab-\(String(originalOrder[0].dropFirst(4)))"].click()
+    app.menuBars.menuBarItems["File"].click()
+    app.menuItems["Reopen Closed Tab"].click()
+    XCTAssertEqual(tabs.allElementsBoundByIndex.map(\.identifier), expectedOrder)
+    app.radioButtons[originalOrder[2]].click()
+    XCTAssertEqual(editor.value as? String, "Selected draft")
+    assertVerticalTabFrames()
+
+    try quit()
+    try launch()
+    XCTAssertEqual(tabs.allElementsBoundByIndex.map(\.identifier), expectedOrder)
+    XCTAssertEqual(editor.value as? String, "Selected draft")
+    assertVerticalTabFrames()
+
+    chooseTabLayout("Horizontal Tabs")
+    XCTAssertEqual(tabs.allElementsBoundByIndex.map(\.identifier), expectedOrder)
+    XCTAssertEqual(editor.value as? String, "Selected draft")
+    assertHorizontalTabFrames()
+  }
+
+  private func chooseTabLayout(_ choice: String) {
+    app.menuBars.menuBarItems["View"].click()
+    app.menuItems[choice].click()
+  }
+
+  private func assertVerticalTabFrames(file: StaticString = #filePath, line: UInt = #line) {
+    let frames = tabs.allElementsBoundByIndex.map(\.frame)
+    XCTAssertGreaterThanOrEqual(frames.count, 3, file: file, line: line)
+    for index in 1..<frames.count {
+      XCTAssertEqual(frames[index].minX, frames[0].minX, accuracy: 8, file: file, line: line)
+      XCTAssertGreaterThan(frames[index].midY, frames[index - 1].midY, file: file, line: line)
+    }
+  }
+
+  private func assertHorizontalTabFrames(file: StaticString = #filePath, line: UInt = #line) {
+    let frames = tabs.allElementsBoundByIndex.map(\.frame)
+    XCTAssertGreaterThanOrEqual(frames.count, 3, file: file, line: line)
+    for index in 1..<frames.count {
+      XCTAssertEqual(frames[index].minY, frames[0].minY, accuracy: 8, file: file, line: line)
+      XCTAssertGreaterThan(frames[index].midX, frames[index - 1].midX, file: file, line: line)
+    }
+  }
+
   private enum Failure: Error { case missingEditor, didNotQuit }
 }

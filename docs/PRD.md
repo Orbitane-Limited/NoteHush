@@ -14,7 +14,7 @@ Swift 6; native AppKit; macOS 14 and newer; universal arm64/x86_64 builds. Engli
 
 | ID | Requirement and acceptance |
 | --- | --- |
-| NH-01 | Create tabs via Cmd+N or +; select, reorder, close, switch with keyboard. Display useful title and unsaved state. No arbitrary small tab-count cap. |
+| NH-01 | Create tabs via Cmd+N or +; select, reorder, close, switch with keyboard. Display useful title and unsaved state. Offer persistent horizontal top tabs (default) and a vertical sidebar. Switching layout preserves order, selection, text, dirty state, caret/selection and scroll. No arbitrary small tab-count cap. |
 | NH-02 | Cmd+Q and red window close never ask whether to save unsaved files. Close the only workspace terminates the app. Restore the workspace on next launch. Closing a tab is separate: retain it in a bounded recently-closed list and offer Reopen Closed Tab; no destructive dismissal prompt. |
 | NH-03 | Recover untitled drafts, dirty edits to named files, tab order, active tab, UTF-16 selection, scroll anchor, font/wrap preferences and window bounds. Clamp invalid geometry/ranges. Recovery never overwrites the original file. |
 | NH-04 | Continuous debounced checkpoints while typing; flush immediately on tab operations and orderly shutdown. Force-kill recovery has an explicit target of at most 500 ms of uncheckpointed input on a healthy local disk. Never promise zero loss under power failure, disk exhaustion, or OS kill. |
@@ -47,6 +47,8 @@ NH-10 counting semantics: characters and columns use extended grapheme clusters 
 Tab commands: Cmd+W closes the active tab; Cmd+Shift+W or the red window control closes the workspace and quits. Cmd+W in Settings closes Settings. Closing the last tab creates one empty tab. Cmd+Shift+T reopens the newest closed tab at its former position (clamped to the current tab count). Closing a background tab keeps the active tab; closing the active tab selects the next tab, or the previous one at the end. The File menu explicitly clears recent history. History holds snapshots for up to 20 tabs, including selection, scroll and file metadata; undo stacks end when a tab closes. If that file is already open when its closed version is reopened, preserve the closed text as a separate unbound draft for Save As. Never replace either buffer.
 
 Drag a tab title to reorder it; Window → Move Tab Left/Right also provides Cmd+Control+Shift+[ / ]. Ctrl+Tab and Ctrl+Shift+Tab switch tabs, while the All Tabs button or Cmd+Option+Shift+T exposes every tab in a native menu. Selected tabs scroll into view. Tab management waits for an accepted Save to finish so closed history includes its final binding and any later edits; Quit continues to drain accepted saves without a confirmation.
+
+View → Tab Layout switches between Horizontal Tabs and Vertical Sidebar. The preference is private workspace presentation state and survives restart. Both layouts expose the same create, select, reorder, close, reopen, keyboard navigation and All Tabs actions.
 
 ## Performance targets
 

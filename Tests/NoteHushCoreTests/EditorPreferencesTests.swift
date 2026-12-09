@@ -21,6 +21,24 @@ final class EditorPreferencesTests: XCTestCase {
     XCTAssertEqual(preferences.normalized.fontSize, 72)
     XCTAssertTrue(EditorPreferences().wordWrap)
     XCTAssertFalse(EditorPreferences().checksSpelling)
+    XCTAssertEqual(EditorPreferences().tabLayout, .horizontal)
+  }
+
+  func testTabLayoutRoundTripsAndOlderPreferenceDataDefaultsToHorizontal() throws {
+    var preferences = EditorPreferences()
+    preferences.tabLayout = .vertical
+    let encoded = try JSONEncoder().encode(preferences)
+    XCTAssertEqual(try JSONDecoder().decode(EditorPreferences.self, from: encoded), preferences)
+
+    var older = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+    older.removeValue(forKey: "tabLayout")
+    let legacyData = try JSONSerialization.data(withJSONObject: older)
+    XCTAssertEqual(
+      try JSONDecoder().decode(EditorPreferences.self, from: legacyData).tabLayout, .horizontal)
+
+    older["tabLayout"] = NSNull()
+    let malformed = try JSONSerialization.data(withJSONObject: older)
+    XCTAssertThrowsError(try JSONDecoder().decode(EditorPreferences.self, from: malformed))
   }
 
   func testZoomMovesToAdjacentStopsAndClampsAtEnds() {
