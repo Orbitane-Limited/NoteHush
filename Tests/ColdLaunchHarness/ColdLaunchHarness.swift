@@ -300,7 +300,7 @@ private final class Scenario {
       guard application?.isTerminated == false else {
         let details =
           application.map {
-            "reason=\($0.terminationReason.rawValue),status=\($0.terminationStatus)"
+            "status=\($0.terminationStatus)"
           } ?? "processUnavailable"
         throw Failure.launchRejected("applicationTerminated(\(details))")
       }
