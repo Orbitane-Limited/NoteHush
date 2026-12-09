@@ -118,6 +118,8 @@ final class TabBarView: NSView {
   func update(_ tabs: [EditorTab], selectedID: UUID?) {
     let ids = tabs.map(\.id)
     for item in items where !ids.contains(item.id) {
+      item.horizontalCellHeight.isActive = false
+      item.verticalCellWidth.isActive = false
       stack.removeArrangedSubview(item.cell)
       item.cell.removeFromSuperview()
     }
@@ -152,8 +154,6 @@ final class TabBarView: NSView {
       close.widthAnchor.constraint(equalToConstant: 24).isActive = true
       item.verticalButtonHeight.isActive = orientation == .vertical
       item.horizontalButtonWidth.isActive = orientation == .horizontal
-      item.horizontalCellHeight.isActive = orientation == .horizontal
-      item.verticalCellWidth.isActive = orientation == .vertical
       return item
     }
     // Keep native view and accessibility order aligned. Reuse controls and only
@@ -162,11 +162,19 @@ final class TabBarView: NSView {
     if stack.arrangedSubviews != ordered {
       let focused = window?.firstResponder as? NSView
       let restoreFocus = focused?.isDescendant(of: stack) == true
+      for item in items {
+        item.horizontalCellHeight.isActive = false
+        item.verticalCellWidth.isActive = false
+      }
       for view in stack.arrangedSubviews {
         stack.removeArrangedSubview(view)
         view.removeFromSuperview()
       }
       for cell in ordered { stack.addArrangedSubview(cell) }
+      for item in items {
+        item.horizontalCellHeight.isActive = orientation == .horizontal
+        item.verticalCellWidth.isActive = orientation == .vertical
+      }
       if restoreFocus { window?.makeFirstResponder(focused) }
     }
     for (index, tab) in tabs.enumerated() {
