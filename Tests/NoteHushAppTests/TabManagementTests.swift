@@ -8,10 +8,27 @@ final class TabManagementTests: XCTestCase {
     let fixture = try TabFixture(count: 3)
     let controller = try await fixture.load()
     XCTAssertEqual(controller.tabBar.orientation, .horizontal)
+    let selected = try XCTUnwrap(controller.selectedTab)
+    let extraLines = (1...100).map { "Scroll preservation line \($0)" }.joined(separator: "\n")
+    selected.editor.insertText(
+      "\n" + extraLines,
+      replacementRange: NSRange(location: (selected.editor.string as NSString).length, length: 0))
+    let selection = NSRange(location: (selected.editor.string as NSString).length - 4, length: 2)
+    selected.editor.setSelectedRange(selection)
+    selected.editor.scrollRangeToVisible(selection)
+    controller.window?.contentView?.layoutSubtreeIfNeeded()
+    let scrollOffset = selected.scrollView.contentView.bounds.minY
+    let text = selected.editor.string
+    XCTAssertGreaterThan(scrollOffset, 0)
+
     controller.setTabLayout(.vertical)
     XCTAssertEqual(controller.preferences.tabLayout, .vertical)
     XCTAssertEqual(controller.tabBar.orientation, .vertical)
     XCTAssertEqual(controller.tabBar.accessibilityIdentifier(), "vertical-tab-bar")
+    XCTAssertEqual(selected.editor.string, text)
+    XCTAssertEqual(selected.editor.selectedRange(), selection)
+    XCTAssertEqual(selected.isDirty, true)
+    XCTAssertEqual(selected.scrollView.contentView.bounds.minY, scrollOffset, accuracy: 1)
     await controller.prepareToQuit()
     controller.close()
 
@@ -19,6 +36,10 @@ final class TabManagementTests: XCTestCase {
     XCTAssertEqual(restored.preferences.tabLayout, .vertical)
     XCTAssertEqual(restored.tabBar.orientation, .vertical)
     XCTAssertEqual(restored.tabs.map(\.id), fixture.tabs.map(\.id))
+    let restoredSelected = try XCTUnwrap(restored.selectedTab)
+    XCTAssertEqual(restoredSelected.editor.string, text)
+    XCTAssertEqual(restoredSelected.editor.selectedRange(), selection)
+    XCTAssertEqual(restoredSelected.scrollView.contentView.bounds.minY, scrollOffset, accuracy: 1)
     await restored.prepareToQuit()
     restored.close()
   }

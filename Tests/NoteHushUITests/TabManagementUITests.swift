@@ -138,6 +138,11 @@ final class TabManagementUITests: XCTestCase {
     add(verticalScreenshot)
     XCTAssertTrue(tabs.element(boundBy: 0).isHittable)
     XCTAssertTrue(tabs.element(boundBy: 3).isHittable)
+    let newTabCloseButton = app.buttons[
+      "close-tab-\(String(verticalDraft.dropFirst("tab-".count)))"]
+    let tabManagementEnabled = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "isEnabled == true"), object: newTabCloseButton)
+    XCTAssertEqual(XCTWaiter.wait(for: [tabManagementEnabled], timeout: 5), .completed)
     let verticalSource = tabs.element(boundBy: 3).coordinate(
       withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     let verticalTarget = tabs.element(boundBy: 0).coordinate(
