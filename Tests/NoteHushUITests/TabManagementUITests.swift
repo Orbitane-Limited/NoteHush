@@ -127,6 +127,9 @@ final class TabManagementUITests: XCTestCase {
     let verticalTarget = tabs.element(boundBy: 2).coordinate(
       withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
     verticalSource.press(forDuration: 0.2, thenDragTo: verticalTarget)
+    XCTAssertEqual(
+      tabs.allElementsBoundByIndex.map(\.identifier),
+      [originalOrder[0], originalOrder[1], verticalDraft, originalOrder[2]])
     app.typeKey("[", modifierFlags: [.command, .control, .shift])
     let expectedOrder = [originalOrder[0], verticalDraft, originalOrder[1], originalOrder[2]]
     XCTAssertEqual(tabs.allElementsBoundByIndex.map(\.identifier), expectedOrder)
