@@ -119,9 +119,12 @@ final class TabManagementUITests: XCTestCase {
     let originalOrder = tabs.allElementsBoundByIndex.map(\.identifier)
 
     chooseTabLayout("Vertical Sidebar")
-    app.menuBars.menuBarItems["View"].click()
-    XCTAssertTrue(app.menuItems["Vertical Sidebar"].isSelected)
-    app.typeKey(.escape, modifierFlags: [])
+    let verticalRail = app.descendants(matching: .any)["vertical-tabs-container"]
+    print(
+      "Vertical rail after selection: frame=\(verticalRail.frame), "
+        + "hittable=\(verticalRail.isHittable)")
+    XCTAssertTrue(verticalRail.exists)
+    XCTAssertTrue(verticalRail.isHittable)
     app.typeKey("n", modifierFlags: .command)
     editor.typeText("Vertical draft")
     let verticalDraft = tabs.element(boundBy: 3).identifier

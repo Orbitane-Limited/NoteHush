@@ -4,6 +4,25 @@ import XCTest
 
 @MainActor
 final class TabManagementTests: XCTestCase {
+  func testVerticalLayoutPersistsAcrossWorkspaceRestart() async throws {
+    let fixture = try TabFixture(count: 3)
+    let controller = try await fixture.load()
+    XCTAssertEqual(controller.tabBar.orientation, .horizontal)
+    controller.setTabLayout(.vertical)
+    XCTAssertEqual(controller.preferences.tabLayout, .vertical)
+    XCTAssertEqual(controller.tabBar.orientation, .vertical)
+    XCTAssertEqual(controller.tabBar.accessibilityIdentifier(), "vertical-tab-bar")
+    await controller.prepareToQuit()
+    controller.close()
+
+    let restored = try await fixture.load()
+    XCTAssertEqual(restored.preferences.tabLayout, .vertical)
+    XCTAssertEqual(restored.tabBar.orientation, .vertical)
+    XCTAssertEqual(restored.tabs.map(\.id), fixture.tabs.map(\.id))
+    await restored.prepareToQuit()
+    restored.close()
+  }
+
   func testReorderKeepsSelectedEditorUndoAndRestoresOrder() async throws {
     let fixture = try TabFixture(count: 3)
     let controller = try await fixture.load()
