@@ -284,18 +284,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     ] {
       view.addItem(withTitle: title, action: action, keyEquivalent: key).target = self
     }
-    let layoutItem = NSMenuItem(
-      title: String(localized: "Tab Layout"), action: nil, keyEquivalent: "")
-    let layouts = NSMenu(title: String(localized: "Tab Layout"))
+    view.addItem(.separator())
     for (title, action) in [
       (String(localized: "Horizontal Tabs"), #selector(useHorizontalTabs(_:))),
       (String(localized: "Vertical Sidebar"), #selector(useVerticalTabs(_:))),
     ] {
-      layouts.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
+      view.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
     }
-    layoutItem.submenu = layouts
-    view.addItem(.separator())
-    view.addItem(layoutItem)
     viewItem.submenu = view
 
     let windowItem = NSMenuItem()
