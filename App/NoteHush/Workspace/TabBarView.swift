@@ -240,9 +240,13 @@ final class TabBarView: NSView {
   }
 
   override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
-    guard source(sender) != nil else { return [] }
+    guard source(sender) != nil else {
+      logTestDrag("update rejected source")
+      return []
+    }
     let location = convert(sender.draggingLocation, from: nil)
     guard scroll.frame.contains(location) else {
+      logTestDrag("update outside scroll view")
       insertion.isHidden = true
       return []
     }
@@ -271,6 +275,7 @@ final class TabBarView: NSView {
     scroll.contentView.scroll(to: scroll.contentView.constrainBoundsRect(bounds).origin)
     scroll.reflectScrolledClipView(scroll.contentView)
     let slot = dropSlot(sender)
+    logTestDrag("update orientation=\(orientation) slot=\(slot)")
     if orientation == .horizontal {
       let x = slot < items.count ? items[slot].cell.frame.minX : stack.bounds.maxX
       let point = convert(NSPoint(x: x, y: 0), from: stack)
@@ -308,10 +313,21 @@ final class TabBarView: NSView {
     guard let source = source(sender),
       scroll.frame.contains(convert(sender.draggingLocation, from: nil)),
       let old = items.firstIndex(where: { $0.id == source.tabID })
-    else { return false }
+    else {
+      logTestDrag("operation rejected")
+      return false
+    }
     let slot = dropSlot(sender)
+    logTestDrag("operation old=\(old) slot=\(slot)")
     onMove?(source.tabID, slot > old ? slot - 1 : slot)
     return true
+  }
+
+  private func logTestDrag(_ message: String) {
+    #if DEBUG && NOTEHUSH_REQUIRE_TEST_WORKSPACE
+      guard ProcessInfo.processInfo.environment["NOTEHUSH_TEST_WORKSPACE"] != nil else { return }
+      NSLog("NoteHush tab drag diagnostic: \(message)")
+    #endif
   }
 }
 
@@ -334,6 +350,11 @@ private final class TabButton: NSButton, NSDraggingSource {
       guard hypot(point.x - start.x, point.y - start.y) > 4, owner?.canManage?() == true else {
         continue
       }
+      #if DEBUG && NOTEHUSH_REQUIRE_TEST_WORKSPACE
+        if ProcessInfo.processInfo.environment["NOTEHUSH_TEST_WORKSPACE"] != nil {
+          NSLog("NoteHush tab drag diagnostic: session started")
+        }
+      #endif
       let value = NSPasteboardItem()
       value.setString(tabID.uuidString, forType: Self.dragType)
       let item = NSDraggingItem(pasteboardWriter: value)

@@ -285,20 +285,28 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
   func applyPreferences(_ value: EditorPreferences) {
     guard canEditFiles else { return }
     let layoutChanged = preferences.tabLayout != value.normalized.tabLayout
+    if layoutChanged, let selectedTab { _ = selectedTab.snapshot(isVisible: true) }
     preferences = value.normalized
     window?.appearance = preferences.appKitAppearance
     for tab in tabs { tab.applyPreferences(preferences) }
-    if layoutChanged { applyTabLayout() }
+    if layoutChanged { applyTabLayoutPreservingViewport() }
     preferencesWindow?.refresh(preferences)
     coordinator?.changed()
   }
 
   func setTabLayout(_ layout: EditorPreferences.TabLayout) {
     guard canEditFiles, preferences.tabLayout != layout else { return }
+    if let selectedTab { _ = selectedTab.snapshot(isVisible: true) }
     preferences.tabLayout = layout
-    applyTabLayout()
+    applyTabLayoutPreservingViewport()
     preferencesWindow?.refresh(preferences)
     coordinator?.changed(immediate: true)
+  }
+
+  private func applyTabLayoutPreservingViewport() {
+    applyTabLayout()
+    window?.contentView?.layoutSubtreeIfNeeded()
+    selectedTab?.restoreScroll()
   }
 
   private func applyTabLayout() {

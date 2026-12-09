@@ -20,6 +20,7 @@ final class TabManagementTests: XCTestCase {
     let scrollOffset = selected.scrollView.contentView.bounds.minY
     let text = selected.editor.string
     XCTAssertGreaterThan(scrollOffset, 0)
+    let scrollPosition = try XCTUnwrap(selected.snapshot(isVisible: true).scroll)
 
     controller.setTabLayout(.vertical)
     XCTAssertEqual(controller.preferences.tabLayout, .vertical)
@@ -28,7 +29,9 @@ final class TabManagementTests: XCTestCase {
     XCTAssertEqual(selected.editor.string, text)
     XCTAssertEqual(selected.editor.selectedRange(), selection)
     XCTAssertEqual(selected.isDirty, true)
-    XCTAssertEqual(selected.scrollView.contentView.bounds.minY, scrollOffset, accuracy: 1)
+    let switchedScroll = try XCTUnwrap(selected.snapshot(isVisible: true).scroll)
+    XCTAssertEqual(switchedScroll.anchor, scrollPosition.anchor)
+    XCTAssertEqual(switchedScroll.offset, scrollPosition.offset, accuracy: 1)
     await controller.prepareToQuit()
     controller.close()
 
@@ -39,7 +42,9 @@ final class TabManagementTests: XCTestCase {
     let restoredSelected = try XCTUnwrap(restored.selectedTab)
     XCTAssertEqual(restoredSelected.editor.string, text)
     XCTAssertEqual(restoredSelected.editor.selectedRange(), selection)
-    XCTAssertEqual(restoredSelected.scrollView.contentView.bounds.minY, scrollOffset, accuracy: 1)
+    let restoredScroll = try XCTUnwrap(restoredSelected.snapshot(isVisible: true).scroll)
+    XCTAssertEqual(restoredScroll.anchor, scrollPosition.anchor)
+    XCTAssertEqual(restoredScroll.offset, scrollPosition.offset, accuracy: 1)
     await restored.prepareToQuit()
     restored.close()
   }
