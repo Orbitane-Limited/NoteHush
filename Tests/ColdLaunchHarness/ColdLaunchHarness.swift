@@ -55,7 +55,7 @@ enum ColdLaunchHarness {
 
   fileprivate enum Failure: Error {
     case arguments, wrongBuild, appAlreadyRunning, isolationGuardMissing
-    case launchRejected
+    case launchRejected(String)
     case checkpointNotObserved(
       stage: CheckpointStage, observation: CheckpointObservation)
     case quitFailed, stateMismatch, sourceChanged
@@ -269,7 +269,9 @@ private final class Scenario {
         launched = try await NSWorkspace.shared.openApplication(
           at: applicationURL, configuration: configuration)
       }
-    } catch { throw Failure.launchRejected }
+    } catch let error as NSError {
+      throw Failure.launchRejected("openRequest=\(error.domain):\(error.code)")
+    }
     guard launched.bundleIdentifier == bundleID,
       launched.bundleURL?.standardizedFileURL == applicationURL
     else { throw Failure.wrongBuild }
@@ -295,7 +297,9 @@ private final class Scenario {
       checkpointDetails: nil)
     var lastSnapshot: WorkspaceSnapshot?
     while clock.now < deadline {
-      guard application?.isTerminated == false else { throw Failure.launchRejected }
+      guard application?.isTerminated == false else {
+        throw Failure.launchRejected("applicationTerminated")
+      }
       // Do not create storage for a failed environment handoff; wait for the app.
       let recoveryURL = recovery.appending(path: "session.json")
       let fileExists = FileManager.default.fileExists(atPath: recoveryURL.path)
