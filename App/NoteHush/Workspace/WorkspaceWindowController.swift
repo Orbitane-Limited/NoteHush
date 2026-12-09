@@ -18,7 +18,6 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
   private let tabsHeader = NSStackView()
   private let workspaceRow = NSStackView()
   private let verticalTabRail = NSStackView()
-  private let editorColumn = NSView()
   private let editorHost = NSView()
   let tabBar = TabBarView()
   private(set) var closedTabs: [ClosedTabSnapshot] = []
@@ -53,8 +52,8 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
   private var verticalNewButtonWidth: NSLayoutConstraint?
   private var verticalNewButtonHeight: NSLayoutConstraint?
   private var verticalTabBarWidth: NSLayoutConstraint?
-  private var editorColumnHorizontalWidth: NSLayoutConstraint?
-  private var editorColumnVerticalWidth: NSLayoutConstraint?
+  private var editorHostHorizontalWidth: NSLayoutConstraint?
+  private var editorHostVerticalWidth: NSLayoutConstraint?
   var canEditFiles: Bool { ready && !stopping }
   var canManageTabs: Bool { canNavigate && savingTask == nil }
   var selectedTab: EditorTab? { tabs.first { $0.id == selectedID } }
@@ -329,8 +328,8 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
     verticalNewButtonWidth?.isActive = vertical
     verticalNewButtonHeight?.isActive = vertical
     verticalTabBarWidth?.isActive = vertical
-    editorColumnHorizontalWidth?.isActive = !vertical
-    editorColumnVerticalWidth?.isActive = vertical
+    editorHostHorizontalWidth?.isActive = !vertical
+    editorHostVerticalWidth?.isActive = vertical
     tabBar.setAccessibilityIdentifier(vertical ? "vertical-tab-bar" : "horizontal-tab-bar")
     if let selectedID { tabBar.reveal(selectedID) }
   }
@@ -583,18 +582,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
     verticalTabRail.isHidden = true
     editorHost.translatesAutoresizingMaskIntoConstraints = false
     statusView.translatesAutoresizingMaskIntoConstraints = false
-    editorColumn.addSubview(editorHost)
-    editorColumn.addSubview(statusView)
-    NSLayoutConstraint.activate([
-      editorHost.leadingAnchor.constraint(equalTo: editorColumn.leadingAnchor),
-      editorHost.trailingAnchor.constraint(equalTo: editorColumn.trailingAnchor),
-      editorHost.topAnchor.constraint(equalTo: editorColumn.topAnchor),
-      editorHost.bottomAnchor.constraint(equalTo: statusView.topAnchor),
-      statusView.leadingAnchor.constraint(equalTo: editorColumn.leadingAnchor),
-      statusView.trailingAnchor.constraint(equalTo: editorColumn.trailingAnchor),
-      statusView.bottomAnchor.constraint(equalTo: editorColumn.bottomAnchor),
-      statusView.heightAnchor.constraint(equalToConstant: 30),
-    ])
+    statusView.heightAnchor.constraint(equalToConstant: 30).isActive = true
     window?.contentView = rootStack
     tabBar.onSelect = { [weak self] id in
       guard let self else { return }
@@ -645,8 +633,8 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
       ))
     fileBanner.isHidden = true
     workspaceRow.addArrangedSubview(verticalTabRail)
-    workspaceRow.addArrangedSubview(editorColumn)
-    for view in [tabsHeader, banner, fileBanner, workspaceRow] {
+    workspaceRow.addArrangedSubview(editorHost)
+    for view in [tabsHeader, banner, fileBanner, workspaceRow, statusView] {
       rootStack.addArrangedSubview(view)
       view.widthAnchor.constraint(equalTo: rootStack.widthAnchor).isActive = true
     }
@@ -660,14 +648,14 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
     verticalNewButtonHeight = newButton.heightAnchor.constraint(equalToConstant: 32)
     verticalTabBarWidth = tabBar.widthAnchor.constraint(
       equalTo: verticalTabRail.widthAnchor, constant: -16)
-    editorColumnHorizontalWidth = editorColumn.widthAnchor.constraint(
+    editorHostHorizontalWidth = editorHost.widthAnchor.constraint(
       equalTo: workspaceRow.widthAnchor)
-    editorColumnVerticalWidth = editorColumn.widthAnchor.constraint(
+    editorHostVerticalWidth = editorHost.widthAnchor.constraint(
       equalTo: workspaceRow.widthAnchor, constant: -220)
     horizontalTabsHeaderHeight?.isActive = true
     horizontalTabBarHeight?.isActive = true
     horizontalNewButtonWidth?.isActive = true
-    editorColumnHorizontalWidth?.isActive = true
+    editorHostHorizontalWidth?.isActive = true
     tabBar.setAccessibilityIdentifier("horizontal-tab-bar")
   }
 }

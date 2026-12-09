@@ -298,11 +298,7 @@ private final class Scenario {
     var lastSnapshot: WorkspaceSnapshot?
     while clock.now < deadline {
       guard application?.isTerminated == false else {
-        let details =
-          application.map {
-            "status=\($0.terminationStatus)"
-          } ?? "processUnavailable"
-        throw Failure.launchRejected("applicationTerminated(\(details))")
+        throw Failure.launchRejected("applicationTerminated")
       }
       // Do not create storage for a failed environment handoff; wait for the app.
       let recoveryURL = recovery.appending(path: "session.json")
