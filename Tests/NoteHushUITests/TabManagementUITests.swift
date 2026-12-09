@@ -122,6 +122,16 @@ final class TabManagementUITests: XCTestCase {
     app.typeKey("n", modifierFlags: .command)
     editor.typeText("Vertical draft")
     let verticalDraft = tabs.element(boundBy: 3).identifier
+    let initialVerticalFrames = tabs.allElementsBoundByIndex.enumerated()
+      .map { "\($0.offset):\($0.element.frame)" }
+      .joined(separator: ";")
+    print("Vertical tab frames before drag: \(initialVerticalFrames)")
+    let verticalScreenshot = XCTAttachment(screenshot: app.windows["NoteHush"].screenshot())
+    verticalScreenshot.name = "Vertical tabs before drag"
+    verticalScreenshot.lifetime = .keepAlways
+    add(verticalScreenshot)
+    XCTAssertTrue(tabs.element(boundBy: 0).isHittable)
+    XCTAssertTrue(tabs.element(boundBy: 3).isHittable)
     let verticalSource = tabs.element(boundBy: 3).coordinate(
       withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     let verticalTarget = tabs.element(boundBy: 0).coordinate(
