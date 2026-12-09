@@ -22,6 +22,8 @@ Native validation requires the [runner disk-headroom preflight](docs/SELF_HOSTED
 
 Unattended XCTest entry points additionally require `python3 scripts/check_ui_automation.py`. This read-only preflight checks Apple's Automation Mode status before preparation and again after building. Disabled mode requiring administrator authentication, unreadable status or unexpected output fails before test execution. It never changes authorization, inspects system dialogs or substitutes for exclusive input/accessibility. Six offline regressions cover every known status combination, malformed/partial output, command failures, the exact bounded status-only invocation and all three shell drivers stopping before native work. See [runner authorization](docs/SELF_HOSTED_RUNNER.md#ui-automation-authorization).
 
+The CI workflow also runs `scripts/test_status_accessibility.sh` on both architectures for pull requests from `issue-13/*`. It targets only the two `EditingTests` cases that query the status-bar position/count/format labels and uploads their logs/result bundle on failure. This diagnostic job is not a required check and does not replace the complete test matrix.
+
 ## Critical scenarios
 
 1. Create three untitled tabs including emoji, combining marks and Urdu. Edit a named file. Select the middle tab, select text, scroll, resize, quit immediately after typing. Relaunch: content/order/selection/scroll/frame restored, source file unchanged, no save prompt.

@@ -60,3 +60,33 @@ jobs:
       - name: Preserve verification logs locally if upload fails
         if: always() && steps.upload_ci_logs.outcome != 'success' && steps.upload_ci_logs.outcome != 'skipped'
         run: python3 scripts/preserve_ci_failure_logs.py
+
+  status-accessibility-smoke:
+    name: Accessibility status smoke (${{ matrix.runner }})
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'issue-13/')
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run status accessibility UI tests
+        run: bash scripts/test_status_accessibility.sh
+      - name: Upload focused UI test evidence
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: status-accessibility-${{ github.sha }}-${{ matrix.runner }}
+          path: build/status-accessibility/
+          retention-days: 7
+          if-no-files-found: warn
