@@ -303,11 +303,17 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
 
   private func applyTabLayout() {
     let vertical = preferences.tabLayout == .vertical
-    tabsHeader.removeArrangedSubview(tabBar)
-    verticalTabRail.removeArrangedSubview(tabBar)
+    if tabBar.superview === tabsHeader {
+      tabsHeader.removeArrangedSubview(tabBar)
+    } else if tabBar.superview === verticalTabRail {
+      verticalTabRail.removeArrangedSubview(tabBar)
+    }
     tabBar.removeFromSuperview()
-    tabsHeader.removeArrangedSubview(newButton)
-    verticalTabRail.removeArrangedSubview(newButton)
+    if newButton.superview === tabsHeader {
+      tabsHeader.removeArrangedSubview(newButton)
+    } else if newButton.superview === verticalTabRail {
+      verticalTabRail.removeArrangedSubview(newButton)
+    }
     newButton.removeFromSuperview()
     if vertical {
       verticalTabRail.addArrangedSubview(tabBar)
