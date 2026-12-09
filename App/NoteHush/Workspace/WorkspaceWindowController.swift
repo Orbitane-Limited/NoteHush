@@ -143,13 +143,13 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
       revision = snapshot.revision
       preferences = (snapshot.preferences ?? EditorPreferences()).normalized
       window?.appearance = preferences.appKitAppearance
-      applyTabLayout()
       tabs = snapshot.tabs.map { makeTab($0) }
       closedTabs = snapshot.closedTabs ?? []
       selectedID = snapshot.selectedTabID
       restoreWindowFrame(snapshot.windowFrame)
       ready = true
       newButton.isEnabled = true
+      if preferences.tabLayout == .vertical { applyTabLayout() }
       if loaded.foundDamagedGeneration || loaded.source == .previous {
         startupWarning = String(
           localized:
@@ -580,6 +580,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
     verticalTabRail.setAccessibilityElement(true)
     verticalTabRail.setAccessibilityIdentifier("vertical-tabs-container")
     verticalTabRail.setAccessibilityLabel(String(localized: "Open tabs"))
+    verticalTabRail.isHidden = true
     editorColumn.orientation = .vertical
     editorColumn.alignment = .width
     editorColumn.spacing = 0
@@ -654,6 +655,10 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
       equalTo: workspaceRow.widthAnchor)
     editorColumnVerticalWidth = editorColumn.widthAnchor.constraint(
       equalTo: workspaceRow.widthAnchor, constant: -220)
-    applyTabLayout()
+    horizontalTabsHeaderHeight?.isActive = true
+    horizontalTabBarHeight?.isActive = true
+    horizontalNewButtonWidth?.isActive = true
+    editorColumnHorizontalWidth?.isActive = true
+    tabBar.setAccessibilityIdentifier("horizontal-tab-bar")
   }
 }
