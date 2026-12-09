@@ -119,6 +119,9 @@ final class TabManagementUITests: XCTestCase {
     let originalOrder = tabs.allElementsBoundByIndex.map(\.identifier)
 
     chooseTabLayout("Vertical Sidebar")
+    app.menuBars.menuBarItems["View"].click()
+    XCTAssertTrue(app.menuItems["Vertical Sidebar"].isSelected)
+    app.typeKey(.escape, modifierFlags: [])
     app.typeKey("n", modifierFlags: .command)
     editor.typeText("Vertical draft")
     let verticalDraft = tabs.element(boundBy: 3).identifier
@@ -165,7 +168,9 @@ final class TabManagementUITests: XCTestCase {
 
   private func chooseTabLayout(_ choice: String) {
     app.menuBars.menuBarItems["View"].click()
-    app.menuItems[choice].click()
+    let item = app.menuItems[choice]
+    XCTAssertTrue(item.isEnabled)
+    item.click()
   }
 
   private func assertVerticalTabFrames(file: StaticString = #filePath, line: UInt = #line) {
