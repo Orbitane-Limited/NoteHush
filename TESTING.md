@@ -2,7 +2,7 @@
 
 Tests protect user data and measure behavior. Passing a build is not proof of data recovery, performance, accessibility or App Store readiness. Record executed commands, toolchain, commit and hardware with results.
 
-Required CI runs on GitHub-hosted `macos-26` after the repository became public. GitHub documents standard hosted runners as free for public repositories. A prior self-hosted run used 9m52s for validation and 11m27s for its 137 MB verification upload, exceeding the former 20-minute job budget despite successful tests. This transfer allowance does not change Xcode's 30-second default/60-second maximum test-case limits or any assertions.
+Required CI runs the complete suite on both GitHub-hosted `macos-26` (Apple silicon) and `macos-26-intel`, with Xcode 26.6 pinned on each. GitHub documents standard hosted runners as free for public repositories. A prior self-hosted run used 9m52s for validation and 11m27s for its 137 MB verification upload, exceeding the former 20-minute job budget despite successful tests. This transfer allowance does not change Xcode's 30-second default/60-second maximum test-case limits or any assertions.
 
 Native validation requires the [runner disk-headroom preflight](docs/SELF_HOSTED_RUNNER.md#disk-headroom-and-retained-evidence): at least 20 GiB of currently available space on each workspace/temporary filesystem, regardless of filesystem size. It fails before native work and retains a fresh capacity report per invocation. Repository tests cover both threshold boundaries, small and large volumes, invalid/unreadable capacity, either volume failing, report retention/failure and all seven shell entry points stopping before native commands. These tests use injected capacities and command stubs; never fill the user's disk to test the gate. See the [confirmed cache-reclamation kills](docs/validation/2026-09-07-runner-storage.md) and [fixed-reserve policy update](docs/validation/2026-11-25-runner-storage-policy.md). Exact recovery, screenshot and time-limit assertions remain unchanged.
 
@@ -21,6 +21,8 @@ Native validation requires the [runner disk-headroom preflight](docs/SELF_HOSTED
 ## Unattended UI prerequisite
 
 Unattended XCTest entry points additionally require `python3 scripts/check_ui_automation.py`. This read-only preflight checks Apple's Automation Mode status before preparation and again after building. Disabled mode requiring administrator authentication, unreadable status or unexpected output fails before test execution. It never changes authorization, inspects system dialogs or substitutes for exclusive input/accessibility. Six offline regressions cover every known status combination, malformed/partial output, command failures, the exact bounded status-only invocation and all three shell drivers stopping before native work. See [runner authorization](docs/SELF_HOSTED_RUNNER.md#ui-automation-authorization).
+
+The CI workflow also runs `scripts/test_status_accessibility.sh` on both architectures for pull requests from `issue-13/*`. It targets only the two `EditingTests` cases that query the status-bar position/count/format labels and uploads their logs/result bundle on failure. This diagnostic job is not a required check and does not replace the complete test matrix.
 
 ## Critical scenarios
 

@@ -88,8 +88,10 @@ final class EditingTests: XCTestCase {
       let result = await XCTWaiter.fulfillment(of: [loaded], timeout: 15)
       guard result == .completed else { throw EditingTestFailure.expectedValueWasNotObserved }
     }
-    XCTAssertEqual(
-      app.radioButtons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "tab-")).count, 2)
+    XCTAssertTrue(
+      app.radioButtons.matching(
+        NSPredicate(format: "label == %@", "editing.txt, tab 2 of 2")
+      ).firstMatch.waitForExistence(timeout: 10))
   }
 
   private func expect(_ element: XCUIElement, value: String) async throws {
