@@ -1,4 +1,5 @@
 import AppKit
+import NoteHushCore
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
@@ -80,6 +81,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
   @objc private func zoomOut(_ sender: Any?) { workspace?.zoom(increasing: false) }
   @objc private func resetZoom(_ sender: Any?) { workspace?.resetZoom() }
   @objc private func toggleWordWrap(_ sender: Any?) { workspace?.toggleWordWrap() }
+  @objc private func useHorizontalTabs(_ sender: Any?) {
+    workspace?.setTabLayout(.horizontal)
+  }
+  @objc private func useVerticalTabs(_ sender: Any?) {
+    workspace?.setTabLayout(.vertical)
+  }
   @objc private func pageSetup(_ sender: Any?) { workspace?.showPageSetup() }
   @objc private func printDocument(_ sender: Any?) {
     workspace?.printDocument(selectionOnly: false)
@@ -120,6 +127,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
       return workspace?.canNavigate == true && (workspace?.preferences.zoomPercent ?? 50) > 50
     case #selector(toggleWordWrap(_:)):
       menuItem.state = workspace?.preferences.wordWrap == true ? .on : .off
+      return workspace?.canNavigate ?? false
+    case #selector(useHorizontalTabs(_:)):
+      menuItem.state = workspace?.preferences.tabLayout == .horizontal ? .on : .off
+      return workspace?.canNavigate ?? false
+    case #selector(useVerticalTabs(_:)):
+      menuItem.state = workspace?.preferences.tabLayout == .vertical ? .on : .off
       return workspace?.canNavigate ?? false
     case #selector(printSelection(_:)):
       return workspace?.canNavigate == true
@@ -270,6 +283,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
       (String(localized: "Word Wrap"), #selector(toggleWordWrap(_:)), ""),
     ] {
       view.addItem(withTitle: title, action: action, keyEquivalent: key).target = self
+    }
+    view.addItem(.separator())
+    for (title, action) in [
+      (String(localized: "Horizontal Tabs"), #selector(useHorizontalTabs(_:))),
+      (String(localized: "Vertical Sidebar"), #selector(useVerticalTabs(_:))),
+    ] {
+      view.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
     }
     viewItem.submenu = view
 

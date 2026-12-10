@@ -34,6 +34,9 @@ final class PreferencesUITests: XCTestCase {
   }
 
   private func choose(_ identifier: String, _ title: String) async throws {
+    if identifier == "appearance" || identifier == "zoom" {
+      settings.buttons["settings-section-appearance"].click()
+    }
     let control = settings.popUpButtons[identifier]
     control.click()
     app.menuItems[title].click()
@@ -41,6 +44,9 @@ final class PreferencesUITests: XCTestCase {
   }
 
   private func expect(_ element: XCUIElement, value: String) async throws {
+    if element.identifier == "appearance" || element.identifier == "zoom" {
+      settings.buttons["settings-section-appearance"].click()
+    }
     if element.value as? String == value { return }
     let expectation = XCTNSPredicateExpectation(
       predicate: NSPredicate(format: "value == %@", value), object: element)

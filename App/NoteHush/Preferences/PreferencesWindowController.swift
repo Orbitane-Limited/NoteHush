@@ -3,8 +3,24 @@ import NoteHushCore
 
 @MainActor
 final class PreferencesWindowController: NSWindowController, NSTextFieldDelegate, NSWindowDelegate {
+  private enum Section: String, CaseIterable {
+    case editor, appearance, files, shortcuts
+
+    var title: String {
+      switch self {
+      case .editor: String(localized: "Editor")
+      case .appearance: String(localized: "Appearance")
+      case .files: String(localized: "Files & Saving")
+      case .shortcuts: String(localized: "Shortcuts")
+      }
+    }
+  }
+
   private var preferences: EditorPreferences
   private let onChange: (EditorPreferences) -> Void
+  private let root = PaletteStackView(fillColor: NoteHushPalette.canvas)
+  private let sidebar = PaletteStackView(fillColor: NoteHushPalette.rail)
+  private let contentHost = PaletteView(fillColor: NoteHushPalette.editor)
   private let family = NSPopUpButton()
   private let face = NSPopUpButton()
   private let size = NSTextField()
@@ -16,14 +32,17 @@ final class PreferencesWindowController: NSWindowController, NSTextFieldDelegate
     checkboxWithTitle: String(localized: "Check spelling while typing"), target: nil, action: nil)
   private var faceNames: [String] = []
   private var publishingChange = false
+  private var sectionButtons: [Section: NSButton] = [:]
+  private var sectionPages: [Section: NSView] = [:]
 
   init(preferences: EditorPreferences, onChange: @escaping (EditorPreferences) -> Void) {
     self.preferences = preferences
     self.onChange = onChange
     let window = NSWindow(
-      contentRect: NSRect(x: 0, y: 0, width: 500, height: 350),
-      styleMask: [.titled, .closable], backing: .buffered, defer: false)
+      contentRect: NSRect(x: 0, y: 0, width: 720, height: 460),
+      styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
     window.title = String(localized: "Settings")
+    window.minSize = NSSize(width: 650, height: 420)
     window.tabbingMode = .disallowed
     window.isReleasedWhenClosed = false
     window.center()
@@ -39,6 +58,7 @@ final class PreferencesWindowController: NSWindowController, NSTextFieldDelegate
 
   override func showWindow(_ sender: Any?) {
     super.showWindow(sender)
+    showSection(.editor)
     window?.makeFirstResponder(family)
   }
 
@@ -193,40 +213,182 @@ final class PreferencesWindowController: NSWindowController, NSTextFieldDelegate
     spelling.target = self
     spelling.action = #selector(changeSpelling(_:))
     spelling.setAccessibilityIdentifier("check-spelling")
-    let grid = NSGridView(views: [
-      [NSTextField(labelWithString: String(localized: "Font:")), family],
-      [NSTextField(labelWithString: String(localized: "Face:")), face],
-      [NSTextField(labelWithString: String(localized: "Size (pt):")), size],
-      [NSTextField(labelWithString: String(localized: "Appearance:")), appearance],
-      [NSTextField(labelWithString: String(localized: "Zoom:")), zoom],
+    let editorGrid = grid([
+      [settingLabel(String(localized: "Font")), family],
+      [settingLabel(String(localized: "Face")), face],
+      [settingLabel(String(localized: "Text size")), size],
       [NSGridCell.emptyContentView, wrap],
       [NSGridCell.emptyContentView, spelling],
     ])
-    grid.rowSpacing = 12
-    grid.columnSpacing = 16
-    grid.column(at: 0).xPlacement = .trailing
-    grid.column(at: 1).xPlacement = .leading
-    grid.yPlacement = .center
-    let help = NSTextField(
-      wrappingLabelWithString: String(
+    let appearanceGrid = grid([
+      [settingLabel(String(localized: "Appearance")), appearance],
+      [settingLabel(String(localized: "Zoom")), zoom],
+    ])
+    let editorHelp = settingDescription(
+      String(
         localized:
-          "Applies to all tabs. Zoom changes the screen only. Printing uses the chosen font size and wraps to the page."
+          "Applies to every tab. Zoom changes the screen only. Printing uses the chosen text size and wraps to the page."
       ))
-    help.textColor = .secondaryLabelColor
-    help.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-    let root = NSStackView(views: [grid, help])
-    root.orientation = .vertical
-    root.alignment = .leading
-    root.spacing = 20
-    root.edgeInsets = NSEdgeInsets(top: 24, left: 24, bottom: 24, right: 24)
+    let filesHelp = settingDescription(
+      String(
+        localized:
+          "Drafts and open-tab state are recovered from a private folder on this Mac. NoteHush does not upload note text. Use Save or Save As to create or update a document file."
+      ))
+    let shortcuts = grid([
+      [settingLabel(String(localized: "New tab")), shortcutLabel("⌘N")],
+      [settingLabel(String(localized: "Open file")), shortcutLabel("⌘O")],
+      [settingLabel(String(localized: "Save")), shortcutLabel("⌘S")],
+      [settingLabel(String(localized: "Find")), shortcutLabel("⌘F")],
+      [settingLabel(String(localized: "Find and replace")), shortcutLabel("⌘⌥F")],
+      [settingLabel(String(localized: "Go to line")), shortcutLabel("⌘L")],
+      [settingLabel(String(localized: "Close tab")), shortcutLabel("⌘W")],
+      [settingLabel(String(localized: "Quit NoteHush")), shortcutLabel("⌘Q")],
+    ])
+    sectionPages = [
+      .editor: settingsPage(
+        title: String(localized: "Text"),
+        subtitle: String(localized: "Set the typeface and editing behavior for your notes."),
+        content: editorGrid, footer: editorHelp),
+      .appearance: settingsPage(
+        title: String(localized: "Appearance"),
+        subtitle: String(localized: "Choose the color theme and screen zoom."),
+        content: appearanceGrid),
+      .files: settingsPage(
+        title: String(localized: "Files & Saving"),
+        subtitle: String(localized: "Your drafts stay on this Mac."),
+        content: filesHelp),
+      .shortcuts: settingsPage(
+        title: String(localized: "Shortcuts"),
+        subtitle: String(localized: "Keep common actions close at hand."),
+        content: shortcuts),
+    ]
+    root.orientation = .horizontal
+    root.alignment = .height
+    root.spacing = 0
+    root.translatesAutoresizingMaskIntoConstraints = false
+    sidebar.orientation = .vertical
+    sidebar.alignment = .leading
+    sidebar.spacing = 6
+    sidebar.edgeInsets = NSEdgeInsets(top: 26, left: 14, bottom: 18, right: 14)
+    sidebar.widthAnchor.constraint(equalToConstant: 184).isActive = true
+    let sidebarHeading = settingLabel(String(localized: "SETTINGS"))
+    sidebarHeading.font = .systemFont(ofSize: 11, weight: .semibold)
+    sidebar.addArrangedSubview(sidebarHeading)
+    let gap = NSView()
+    gap.heightAnchor.constraint(equalToConstant: 14).isActive = true
+    sidebar.addArrangedSubview(gap)
+    for section in Section.allCases {
+      let button = NSButton(
+        title: section.title, target: self, action: #selector(selectSection(_:)))
+      button.identifier = NSUserInterfaceItemIdentifier(section.rawValue)
+      button.setAccessibilityIdentifier("settings-section-\(section.rawValue)")
+      button.setButtonType(.pushOnPushOff)
+      button.bezelStyle = .regularSquare
+      button.isBordered = false
+      button.alignment = .left
+      button.font = .systemFont(ofSize: 13, weight: .medium)
+      button.contentTintColor = NoteHushPalette.secondaryText
+      button.widthAnchor.constraint(equalTo: sidebar.widthAnchor, constant: -28).isActive = true
+      sectionButtons[section] = button
+      sidebar.addArrangedSubview(button)
+    }
+    root.addArrangedSubview(sidebar)
+    root.addArrangedSubview(contentHost)
+    contentHost.translatesAutoresizingMaskIntoConstraints = false
+    contentHost.widthAnchor.constraint(greaterThanOrEqualToConstant: 440).isActive = true
+    for page in sectionPages.values {
+      page.translatesAutoresizingMaskIntoConstraints = false
+      contentHost.addSubview(page)
+      NSLayoutConstraint.activate([
+        page.leadingAnchor.constraint(equalTo: contentHost.leadingAnchor),
+        page.trailingAnchor.constraint(equalTo: contentHost.trailingAnchor),
+        page.topAnchor.constraint(equalTo: contentHost.topAnchor),
+        page.bottomAnchor.constraint(equalTo: contentHost.bottomAnchor),
+      ])
+      page.isHidden = true
+    }
     window?.contentView = root
-    help.widthAnchor.constraint(equalTo: root.widthAnchor, constant: -48).isActive = true
+    showSection(.editor)
     family.nextKeyView = face
     face.nextKeyView = size
-    size.nextKeyView = appearance
-    appearance.nextKeyView = zoom
+    size.nextKeyView = wrap
     zoom.nextKeyView = wrap
     wrap.nextKeyView = spelling
     spelling.nextKeyView = family
+  }
+
+  private func grid(_ rows: [[NSView]]) -> NSGridView {
+    let grid = NSGridView(views: rows)
+    grid.rowSpacing = 18
+    grid.columnSpacing = 20
+    grid.column(at: 0).xPlacement = .trailing
+    grid.column(at: 1).xPlacement = .leading
+    grid.yPlacement = .center
+    return grid
+  }
+
+  private func settingsPage(title: String, subtitle: String, content: NSView, footer: NSView? = nil)
+    -> NSView
+  {
+    let page = PaletteStackView(fillColor: NoteHushPalette.editor)
+    page.orientation = .vertical
+    page.alignment = .leading
+    page.spacing = 14
+    page.edgeInsets = NSEdgeInsets(top: 42, left: 42, bottom: 36, right: 36)
+    let heading = NSTextField(labelWithString: title)
+    heading.font = .systemFont(ofSize: 24, weight: .semibold)
+    heading.textColor = NoteHushPalette.text
+    let detail = settingDescription(subtitle)
+    detail.font = .systemFont(ofSize: 13)
+    page.addArrangedSubview(heading)
+    page.addArrangedSubview(detail)
+    let spacer = NSView()
+    spacer.heightAnchor.constraint(equalToConstant: 20).isActive = true
+    page.addArrangedSubview(spacer)
+    page.addArrangedSubview(content)
+    if let footer {
+      let lowerSpacer = NSView()
+      lowerSpacer.heightAnchor.constraint(equalToConstant: 12).isActive = true
+      page.addArrangedSubview(lowerSpacer)
+      page.addArrangedSubview(footer)
+    }
+    return page
+  }
+
+  private func settingLabel(_ text: String) -> NSTextField {
+    let label = NSTextField(labelWithString: text)
+    label.font = .systemFont(ofSize: 13, weight: .medium)
+    label.textColor = NoteHushPalette.text
+    return label
+  }
+
+  private func settingDescription(_ text: String) -> NSTextField {
+    let label = NSTextField(wrappingLabelWithString: text)
+    label.font = .systemFont(ofSize: 12)
+    label.textColor = NoteHushPalette.secondaryText
+    return label
+  }
+
+  private func shortcutLabel(_ text: String) -> NSTextField {
+    let label = NSTextField(labelWithString: text)
+    label.font = .monospacedSystemFont(ofSize: 12, weight: .medium)
+    label.textColor = NoteHushPalette.secondaryText
+    return label
+  }
+
+  @objc private func selectSection(_ sender: NSButton) {
+    guard let rawValue = sender.identifier?.rawValue,
+      let section = Section(rawValue: rawValue)
+    else { return }
+    showSection(section)
+  }
+
+  private func showSection(_ selected: Section) {
+    for (section, page) in sectionPages { page.isHidden = section != selected }
+    for (section, button) in sectionButtons {
+      button.state = section == selected ? .on : .off
+      button.contentTintColor =
+        section == selected ? NoteHushPalette.accent : NoteHushPalette.secondaryText
+    }
   }
 }

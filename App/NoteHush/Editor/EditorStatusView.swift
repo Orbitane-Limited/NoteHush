@@ -17,7 +17,7 @@ final class EditorStatusView: NSStackView {
     let row = NSStackView(views: [position, counts, format])
     row.spacing = 16
     row.alignment = .centerY
-    row.edgeInsets = NSEdgeInsets(top: 6, left: 12, bottom: 6, right: 12)
+    row.edgeInsets = NSEdgeInsets(top: 7, left: 18, bottom: 7, right: 18)
     addArrangedSubview(row)
     separator.widthAnchor.constraint(equalTo: widthAnchor).isActive = true
     row.widthAnchor.constraint(equalTo: widthAnchor).isActive = true
@@ -25,7 +25,8 @@ final class EditorStatusView: NSStackView {
       (position, "status-position"), (counts, "status-counts"),
       (format, "status-format"),
     ] {
-      label.font = .monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
+      label.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
+      label.textColor = NoteHushPalette.secondaryText
       label.setAccessibilityIdentifier(identifier)
       label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     }
@@ -34,6 +35,13 @@ final class EditorStatusView: NSStackView {
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { nil }
+
+  override var isOpaque: Bool { true }
+
+  override func draw(_ dirtyRect: NSRect) {
+    NoteHushPalette.topBar.setFill()
+    dirtyRect.fill()
+  }
 
   func render(_ tab: EditorTab?) {
     guard let tab else {

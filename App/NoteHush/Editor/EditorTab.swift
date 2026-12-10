@@ -74,7 +74,11 @@ final class EditorTab: NSObject, NSTextViewDelegate {
       editor.writingToolsBehavior = .none
     }
     editor.font = .monospacedSystemFont(ofSize: 14, weight: .regular)
-    editor.textContainerInset = NSSize(width: 16, height: 16)
+    editor.textContainerInset = NSSize(width: 28, height: 24)
+    editor.drawsBackground = true
+    editor.backgroundColor = NoteHushPalette.editor
+    editor.textColor = NoteHushPalette.text
+    editor.insertionPointColor = NoteHushPalette.accent
     editor.autoresizingMask = [.width]
     editor.isVerticallyResizable = true
     editor.isHorizontallyResizable = false
@@ -84,6 +88,8 @@ final class EditorTab: NSObject, NSTextViewDelegate {
     editor.setAccessibilityLabel(String(localized: "Note text"))
     editor.setAccessibilityIdentifier("note-editor")
     scrollView.hasVerticalScroller = true
+    scrollView.drawsBackground = true
+    scrollView.backgroundColor = NoteHushPalette.editor
     // Legacy scrollbar auto-hiding can lay out the first paragraph when text
     // is assigned. Enable it during presentation, after hidden restoration.
     scrollView.autohidesScrollers = false

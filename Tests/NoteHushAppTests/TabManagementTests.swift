@@ -4,6 +4,55 @@ import XCTest
 
 @MainActor
 final class TabManagementTests: XCTestCase {
+  func testVerticalLayoutPersistsAcrossWorkspaceRestart() async throws {
+    let fixture = try TabFixture(count: 3)
+    let controller = try await fixture.load()
+    XCTAssertEqual(controller.tabBar.orientation, .horizontal)
+    let selected = try XCTUnwrap(controller.selectedTab)
+    let extraLines = (1...100).map { "Scroll preservation line \($0)" }.joined(separator: "\n")
+    selected.editor.insertText(
+      "\n" + extraLines,
+      replacementRange: NSRange(location: (selected.editor.string as NSString).length, length: 0))
+    let selectionRange = (selected.editor.string as NSString).range(
+      of: "Scroll preservation line 50")
+    XCTAssertNotEqual(selectionRange.location, NSNotFound)
+    let selection = NSRange(
+      location: selectionRange.location + selectionRange.length - 2, length: 2)
+    selected.editor.setSelectedRange(selection)
+    selected.editor.scrollRangeToVisible(selection)
+    controller.window?.contentView?.layoutSubtreeIfNeeded()
+    let scrollOffset = selected.scrollView.contentView.bounds.minY
+    let text = selected.editor.string
+    XCTAssertGreaterThan(scrollOffset, 0)
+    let scrollPosition = try XCTUnwrap(selected.snapshot(isVisible: true).scroll)
+
+    controller.setTabLayout(.vertical)
+    XCTAssertEqual(controller.preferences.tabLayout, .vertical)
+    XCTAssertEqual(controller.tabBar.orientation, .vertical)
+    XCTAssertEqual(controller.tabBar.accessibilityIdentifier(), "vertical-tab-bar")
+    XCTAssertEqual(selected.editor.string, text)
+    XCTAssertEqual(selected.editor.selectedRange(), selection)
+    XCTAssertEqual(selected.isDirty, true)
+    let switchedScroll = try XCTUnwrap(selected.snapshot(isVisible: true).scroll)
+    XCTAssertEqual(switchedScroll.anchor, scrollPosition.anchor)
+    XCTAssertEqual(switchedScroll.offset, scrollPosition.offset, accuracy: 1)
+    await controller.prepareToQuit()
+    controller.close()
+
+    let restored = try await fixture.load()
+    XCTAssertEqual(restored.preferences.tabLayout, .vertical)
+    XCTAssertEqual(restored.tabBar.orientation, .vertical)
+    XCTAssertEqual(restored.tabs.map(\.id), fixture.tabs.map(\.id))
+    let restoredSelected = try XCTUnwrap(restored.selectedTab)
+    XCTAssertEqual(restoredSelected.editor.string, text)
+    XCTAssertEqual(restoredSelected.editor.selectedRange(), selection)
+    let restoredScroll = try XCTUnwrap(restoredSelected.snapshot(isVisible: true).scroll)
+    XCTAssertEqual(restoredScroll.anchor, scrollPosition.anchor)
+    XCTAssertEqual(restoredScroll.offset, scrollPosition.offset, accuracy: 1)
+    await restored.prepareToQuit()
+    restored.close()
+  }
+
   func testReorderKeepsSelectedEditorUndoAndRestoresOrder() async throws {
     let fixture = try TabFixture(count: 3)
     let controller = try await fixture.load()
