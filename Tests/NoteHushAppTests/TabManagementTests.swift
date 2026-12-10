@@ -13,7 +13,11 @@ final class TabManagementTests: XCTestCase {
     selected.editor.insertText(
       "\n" + extraLines,
       replacementRange: NSRange(location: (selected.editor.string as NSString).length, length: 0))
-    let selection = NSRange(location: (selected.editor.string as NSString).length - 4, length: 2)
+    let selectionRange = (selected.editor.string as NSString).range(
+      of: "Scroll preservation line 50")
+    XCTAssertNotEqual(selectionRange.location, NSNotFound)
+    let selection = NSRange(
+      location: selectionRange.location + selectionRange.length - 2, length: 2)
     selected.editor.setSelectedRange(selection)
     selected.editor.scrollRangeToVisible(selection)
     controller.window?.contentView?.layoutSubtreeIfNeeded()

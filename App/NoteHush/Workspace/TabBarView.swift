@@ -297,13 +297,20 @@ final class TabBarView: NSView {
   }
 
   private func dropSlot(_ sender: any NSDraggingInfo) -> Int {
-    let point = stack.convert(sender.draggingLocation, from: nil)
+    let point = convert(sender.draggingLocation, from: nil)
     if orientation == .horizontal {
-      return items.firstIndex(where: { point.x < $0.cell.frame.midX }) ?? items.count
+      return items.firstIndex(where: {
+        point.x < $0.cell.convert($0.cell.bounds, to: self).midX
+      }) ?? items.count
     }
-    return items.firstIndex(where: { item in
-      stack.isFlipped ? point.y < item.cell.frame.midY : point.y > item.cell.frame.midY
-    }) ?? items.count
+    guard let first = items.first, let last = items.last else { return 0 }
+    let firstFrame = first.cell.convert(first.cell.bounds, to: self)
+    let lastFrame = last.cell.convert(last.cell.bounds, to: self)
+    let visualOrderIncreasesY = firstFrame.midY < lastFrame.midY
+    return items.firstIndex { item in
+      let midpoint = item.cell.convert(item.cell.bounds, to: self).midY
+      return visualOrderIncreasesY ? point.y <= midpoint : point.y >= midpoint
+    } ?? items.count
   }
 
   override func draggingExited(_ sender: (any NSDraggingInfo)?) { insertion.isHidden = true }
@@ -326,7 +333,7 @@ final class TabBarView: NSView {
   private func logTestDrag(_ message: String) {
     #if DEBUG && NOTEHUSH_REQUIRE_TEST_WORKSPACE
       guard ProcessInfo.processInfo.environment["NOTEHUSH_TEST_WORKSPACE"] != nil else { return }
-      NSLog("NoteHush tab drag diagnostic: \(message)")
+      print("NoteHush tab drag diagnostic: \(message)")
     #endif
   }
 }
@@ -339,6 +346,11 @@ private final class TabButton: NSButton, NSDraggingSource {
 
   override func mouseDown(with event: NSEvent) {
     let start = event.locationInWindow
+    #if DEBUG && NOTEHUSH_REQUIRE_TEST_WORKSPACE
+      if ProcessInfo.processInfo.environment["NOTEHUSH_TEST_WORKSPACE"] != nil {
+        print("NoteHush tab drag diagnostic: mouse down")
+      }
+    #endif
     highlight(true)
     defer { highlight(false) }
     while let next = window?.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
@@ -352,7 +364,7 @@ private final class TabButton: NSButton, NSDraggingSource {
       }
       #if DEBUG && NOTEHUSH_REQUIRE_TEST_WORKSPACE
         if ProcessInfo.processInfo.environment["NOTEHUSH_TEST_WORKSPACE"] != nil {
-          NSLog("NoteHush tab drag diagnostic: session started")
+          print("NoteHush tab drag diagnostic: session started")
         }
       #endif
       let value = NSPasteboardItem()
