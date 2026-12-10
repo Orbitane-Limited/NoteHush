@@ -125,6 +125,9 @@ final class TabManagementUITests: XCTestCase {
         + "hittable=\(verticalRail.isHittable)")
     XCTAssertTrue(verticalRail.exists)
     XCTAssertTrue(verticalRail.isHittable)
+    XCTAssertLessThan(
+      tabs.element(boundBy: 0).frame.minY, verticalRail.frame.minY + 120,
+      "Vertical tabs should start below the rail header, not at the bottom of the window.")
     app.typeKey("n", modifierFlags: .command)
     editor.typeText("Vertical draft")
     let verticalDraft = tabs.element(boundBy: 3).identifier
@@ -172,6 +175,18 @@ final class TabManagementUITests: XCTestCase {
     XCTAssertEqual(tabs.allElementsBoundByIndex.map(\.identifier), expectedOrder)
     XCTAssertEqual(editor.value as? String, "Selected draft")
     assertHorizontalTabFrames()
+  }
+
+  func testEmptyDraftShowsQuickStartAndHidesAfterTyping() throws {
+    try launch()
+    let welcome = app.descendants(matching: .any)["editor-welcome"]
+    XCTAssertTrue(welcome.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["welcome-open"].exists)
+    XCTAssertTrue(app.staticTexts["welcome-reopen"].exists)
+    XCTAssertTrue(app.staticTexts["welcome-paste"].exists)
+    editor.typeText("First note")
+    XCTAssertFalse(welcome.exists)
+    XCTAssertEqual(editor.value as? String, "First note")
   }
 
   private func chooseTabLayout(_ choice: String) {

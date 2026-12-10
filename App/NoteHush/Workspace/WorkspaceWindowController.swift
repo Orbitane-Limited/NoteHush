@@ -2,6 +2,40 @@ import AppKit
 import NoteHushCore
 import UniformTypeIdentifiers
 
+private final class EditorWelcomeView: NSStackView {
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  init() {
+    super.init(frame: .zero)
+    orientation = .vertical
+    alignment = .centerX
+    spacing = 18
+    translatesAutoresizingMaskIntoConstraints = false
+    setAccessibilityIdentifier("editor-welcome")
+    for (title, shortcut, identifier) in [
+      (String(localized: "Open file"), "⌘O", "welcome-open"),
+      (String(localized: "Reopen closed tab"), "⇧⌘T", "welcome-reopen"),
+      (String(localized: "Paste and start"), "⌘V", "welcome-paste"),
+    ] {
+      let label = NSTextField(labelWithString: title)
+      label.font = .systemFont(ofSize: 15, weight: .regular)
+      label.textColor = NoteHushPalette.secondaryText
+      label.setAccessibilityIdentifier(identifier)
+      let key = NSTextField(labelWithString: shortcut)
+      key.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
+      key.textColor = NoteHushPalette.secondaryText
+      let row = NSStackView(views: [label, key])
+      row.orientation = .horizontal
+      row.alignment = .centerY
+      row.spacing = 24
+      addArrangedSubview(row)
+    }
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { nil }
+}
+
 @MainActor
 final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
   private(set) var tabs: [EditorTab] = []
@@ -14,11 +48,12 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
   private var stopping = false
   private let store: RecoveryStore
   private var coordinator: CheckpointCoordinator?
-  private let rootStack = NSStackView()
-  private let tabsHeader = NSStackView()
+  private let rootStack = PaletteStackView(fillColor: NoteHushPalette.canvas)
+  private let tabsHeader = PaletteStackView(fillColor: NoteHushPalette.topBar)
   private let workspaceRow = NSStackView()
-  private let verticalTabRail = NSStackView()
-  private let editorHost = NSView()
+  private let verticalTabRail = PaletteStackView(fillColor: NoteHushPalette.rail)
+  private let editorHost = PaletteView(fillColor: NoteHushPalette.editor)
+  private let editorWelcome = EditorWelcomeView()
   let tabBar = TabBarView()
   private(set) var closedTabs: [ClosedTabSnapshot] = []
   private let banner = NSStackView()
@@ -71,6 +106,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
       styleMask: [.titled, .closable, .miniaturizable, .resizable],
       backing: .buffered, defer: false)
     window.title = "NoteHush"
+    window.backgroundColor = NoteHushPalette.canvas
     window.minSize = NSSize(width: 420, height: 300)
     window.tabbingMode = .disallowed
     window.isReleasedWhenClosed = false
@@ -228,6 +264,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
     tab.onChange = { [weak self] in
       guard let self, ready, !stopping else { return }
       updateTabTitles()
+      updateWelcomeVisibility()
       coordinator?.changed()
     }
     tab.onStatusChange = { [weak self, id = tab.id] in
@@ -241,8 +278,9 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
   private func presentSelectedTab() {
     guard let tab = tabs.first(where: { $0.id == selectedID }) else { return }
     tab.suspendScrollObservation()
-    for view in editorHost.subviews { view.removeFromSuperview() }
+    for view in editorHost.subviews where view !== editorWelcome { view.removeFromSuperview() }
     editorHost.addSubview(tab.scrollView)
+    editorHost.addSubview(editorWelcome, positioned: .above, relativeTo: tab.scrollView)
     NSLayoutConstraint.activate([
       tab.scrollView.leadingAnchor.constraint(equalTo: editorHost.leadingAnchor),
       tab.scrollView.trailingAnchor.constraint(equalTo: editorHost.trailingAnchor),
@@ -257,6 +295,11 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
     tab.activateStatus()
     statusView.render(tab)
     tabBar.reveal(tab.id)
+    updateWelcomeVisibility()
+  }
+
+  private func updateWelcomeVisibility() {
+    editorWelcome.isHidden = selectedTab?.editor.string.isEmpty != true
   }
 
   private func captureSnapshot() -> WorkspaceSnapshot {
@@ -333,7 +376,9 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
     tabsHeader.isHidden = vertical
     verticalTabRail.isHidden = !vertical
     tabBar.setOrientation(vertical ? .vertical : .horizontal)
-    newButton.title = vertical ? String(localized: "New Tab") : "+"
+    newButton.title = vertical ? String(localized: "+  New tab") : "+"
+    newButton.alignment = vertical ? .left : .center
+    newButton.font = vertical ? .systemFont(ofSize: 14, weight: .medium) : .systemFont(ofSize: 18)
     newButton.setAccessibilityLabel(String(localized: "New Tab"))
     horizontalTabBarHeight?.isActive = !vertical
     horizontalTabsHeaderHeight?.isActive = !vertical
@@ -581,7 +626,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
     tabsHeader.orientation = .horizontal
     tabsHeader.alignment = .centerY
     tabsHeader.spacing = 8
-    tabsHeader.edgeInsets = NSEdgeInsets(top: 4, left: 8, bottom: 4, right: 8)
+    tabsHeader.edgeInsets = NSEdgeInsets(top: 8, left: 24, bottom: 8, right: 20)
     tabsHeader.setAccessibilityElement(true)
     tabsHeader.setAccessibilityIdentifier("horizontal-tabs-container")
     tabsHeader.setAccessibilityLabel(String(localized: "Open tabs"))
@@ -591,14 +636,17 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
     verticalTabRail.orientation = .vertical
     verticalTabRail.alignment = .width
     verticalTabRail.spacing = 8
-    verticalTabRail.edgeInsets = NSEdgeInsets(top: 8, left: 8, bottom: 8, right: 8)
+    verticalTabRail.edgeInsets = NSEdgeInsets(top: 24, left: 16, bottom: 16, right: 12)
     verticalTabRail.setAccessibilityElement(true)
     verticalTabRail.setAccessibilityIdentifier("vertical-tabs-container")
     verticalTabRail.setAccessibilityLabel(String(localized: "Open tabs"))
     verticalTabRail.isHidden = true
     editorHost.translatesAutoresizingMaskIntoConstraints = false
+    editorWelcome.widthAnchor.constraint(lessThanOrEqualToConstant: 300).isActive = true
+    editorWelcome.centerXAnchor.constraint(equalTo: editorHost.centerXAnchor).isActive = true
+    editorWelcome.centerYAnchor.constraint(equalTo: editorHost.centerYAnchor).isActive = true
     statusView.translatesAutoresizingMaskIntoConstraints = false
-    statusView.heightAnchor.constraint(equalToConstant: 30).isActive = true
+    statusView.heightAnchor.constraint(equalToConstant: 34).isActive = true
     window?.contentView = rootStack
     tabBar.onSelect = { [weak self] id in
       guard let self else { return }
@@ -612,7 +660,10 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
     tabBar.onMove = { [weak self] id, index in self?.moveTab(id, to: index) }
     tabBar.canManage = { [weak self] in self?.canManageTabs == true }
     newButton.title = "+"
-    newButton.bezelStyle = .texturedRounded
+    newButton.bezelStyle = .regularSquare
+    newButton.isBordered = false
+    newButton.font = .systemFont(ofSize: 18, weight: .regular)
+    newButton.contentTintColor = NoteHushPalette.accent
     newButton.target = self
     newButton.action = #selector(newTab(_:))
     newButton.toolTip = String(localized: "New Tab (⌘N)")
@@ -654,22 +705,22 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
       rootStack.addArrangedSubview(view)
       view.widthAnchor.constraint(equalTo: rootStack.widthAnchor).isActive = true
     }
-    horizontalTabsHeaderHeight = tabsHeader.heightAnchor.constraint(equalToConstant: 42)
-    horizontalTabBarHeight = tabBar.heightAnchor.constraint(equalToConstant: 34)
+    horizontalTabsHeaderHeight = tabsHeader.heightAnchor.constraint(equalToConstant: 54)
+    horizontalTabBarHeight = tabBar.heightAnchor.constraint(equalToConstant: 38)
     horizontalNewButtonWidth = newButton.widthAnchor.constraint(equalToConstant: 32)
-    verticalRailWidth = verticalTabRail.widthAnchor.constraint(equalToConstant: 220)
+    verticalRailWidth = verticalTabRail.widthAnchor.constraint(equalToConstant: 244)
     verticalRailHeight = verticalTabRail.heightAnchor.constraint(equalTo: workspaceRow.heightAnchor)
     verticalNewButtonWidth = newButton.widthAnchor.constraint(
-      equalTo: verticalTabRail.widthAnchor, constant: -16)
-    verticalNewButtonHeight = newButton.heightAnchor.constraint(equalToConstant: 32)
+      equalTo: verticalTabRail.widthAnchor, constant: -28)
+    verticalNewButtonHeight = newButton.heightAnchor.constraint(equalToConstant: 34)
     verticalTabBarHeight = tabBar.heightAnchor.constraint(
-      equalTo: verticalTabRail.heightAnchor, constant: -56)
+      equalTo: verticalTabRail.heightAnchor, constant: -82)
     verticalTabBarWidth = tabBar.widthAnchor.constraint(
-      equalTo: verticalTabRail.widthAnchor, constant: -16)
+      equalTo: verticalTabRail.widthAnchor, constant: -28)
     editorHostHorizontalWidth = editorHost.widthAnchor.constraint(
       equalTo: workspaceRow.widthAnchor)
     editorHostVerticalWidth = editorHost.widthAnchor.constraint(
-      equalTo: workspaceRow.widthAnchor, constant: -220)
+      equalTo: workspaceRow.widthAnchor, constant: -244)
     horizontalTabsHeaderHeight?.isActive = true
     horizontalTabBarHeight?.isActive = true
     horizontalNewButtonWidth?.isActive = true

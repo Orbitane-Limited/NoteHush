@@ -1,5 +1,9 @@
 import AppKit
 
+private final class TopDownTabStackView: NSStackView {
+  override var isFlipped: Bool { true }
+}
+
 /// Stable native buttons keep focus when selection or dirty state changes.
 @MainActor
 final class TabBarView: NSView {
@@ -19,7 +23,7 @@ final class TabBarView: NSView {
   }
 
   private let scroll = NSScrollView()
-  private let stack = NSStackView()
+  private let stack = TopDownTabStackView()
   private let controls = NSStackView()
   private let overflow = NSButton()
   private let insertion = NSBox()
@@ -48,7 +52,9 @@ final class TabBarView: NSView {
     scroll.autohidesScrollers = true
     scroll.documentView = stack
     overflow.image = NSImage(systemSymbolName: "list.bullet", accessibilityDescription: nil)
-    overflow.bezelStyle = .texturedRounded
+    overflow.bezelStyle = .regularSquare
+    overflow.isBordered = false
+    overflow.contentTintColor = NoteHushPalette.secondaryText
     overflow.target = self
     overflow.action = #selector(showAllTabs(_:))
     overflow.toolTip = String(localized: "All Tabs")
@@ -80,10 +86,15 @@ final class TabBarView: NSView {
     scroll.scrollerStyle = .overlay
     insertion.boxType = .custom
     insertion.borderWidth = 0
-    insertion.fillColor = .controlAccentColor
+    insertion.fillColor = NoteHushPalette.accent
     insertion.isHidden = true
     addSubview(insertion)
     registerForDraggedTypes([TabButton.dragType])
+  }
+
+  override func viewDidChangeEffectiveAppearance() {
+    super.viewDidChangeEffectiveAppearance()
+    for item in items { refreshAppearance(of: item) }
   }
 
   @available(*, unavailable)
@@ -129,7 +140,14 @@ final class TabBarView: NSView {
       button.tabID = tab.id
       button.owner = self
       button.setButtonType(.pushOnPushOff)
-      button.bezelStyle = .recessed
+      button.bezelStyle = .regularSquare
+      button.isBordered = false
+      button.alignment = .left
+      button.font = .monospacedSystemFont(ofSize: 13, weight: .medium)
+      button.contentTintColor = NoteHushPalette.text
+      button.wantsLayer = true
+      button.layer?.cornerRadius = 8
+      button.layer?.masksToBounds = true
       button.lineBreakMode = .byTruncatingTail
       button.focusRingType = .exterior
       button.setAccessibilityIdentifier("tab-\(tab.id.uuidString)")
@@ -141,6 +159,7 @@ final class TabBarView: NSView {
         target: self, action: #selector(closeTab(_:)))
       close.identifier = NSUserInterfaceItemIdentifier(tab.id.uuidString)
       close.isBordered = false
+      close.contentTintColor = NoteHushPalette.secondaryText
       close.setAccessibilityIdentifier("close-tab-\(tab.id.uuidString)")
       let cell = NSStackView(views: [button, close])
       cell.spacing = 0
@@ -182,6 +201,7 @@ final class TabBarView: NSView {
       item.button.title = tab.title + (tab.isDirty ? " •" : "")
       item.button.toolTip = tab.title
       item.button.state = tab.id == selectedID ? .on : .off
+      refreshAppearance(of: item, isDirty: tab.isDirty)
       item.button.setAccessibilityLabel(
         tab.title + String(localized: ", tab \(index + 1) of \(tabs.count)")
           + (tab.isDirty ? String(localized: ", unsaved changes") : ""))
@@ -189,6 +209,20 @@ final class TabBarView: NSView {
       item.close.toolTip = String(localized: "Close \(tab.title)")
       item.close.isEnabled = canManage?() == true
     }
+  }
+
+  private func refreshAppearance(of item: Item, isDirty: Bool? = nil) {
+    item.button.layer?.backgroundColor =
+      item.button.state == .on ? cgColor(for: NoteHushPalette.selectedTab) : nil
+    item.button.contentTintColor = NoteHushPalette.text
+    let closeColor = isDirty == true ? NoteHushPalette.accent : NoteHushPalette.secondaryText
+    item.close.contentTintColor = closeColor
+  }
+
+  private func cgColor(for color: NSColor) -> CGColor {
+    var resolved: CGColor?
+    effectiveAppearance.performAsCurrentDrawingAppearance { resolved = color.cgColor }
+    return resolved ?? NSColor.clear.cgColor
   }
 
   func reveal(_ id: UUID) {
