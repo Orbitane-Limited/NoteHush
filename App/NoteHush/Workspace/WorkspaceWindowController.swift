@@ -642,6 +642,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate {
     verticalTabRail.setAccessibilityLabel(String(localized: "Open tabs"))
     verticalTabRail.isHidden = true
     editorHost.translatesAutoresizingMaskIntoConstraints = false
+    editorHost.addSubview(editorWelcome)
     editorWelcome.widthAnchor.constraint(lessThanOrEqualToConstant: 300).isActive = true
     editorWelcome.centerXAnchor.constraint(equalTo: editorHost.centerXAnchor).isActive = true
     editorWelcome.centerYAnchor.constraint(equalTo: editorHost.centerYAnchor).isActive = true
